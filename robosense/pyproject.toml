@@ -1,0 +1,16 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=2.4"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "robosense_py"
+version = "0.1.0"
+description = "Python access to the robosense native sensor daemon"
+requires-python = ">=3.9"
+dependencies = ["msgpack>=1.0"]
+
+[tool.scikit-build]
+minimum-version = "0.10"
+cmake.version = ">=3.22"
+build-dir = "build/{wheel_tag}"
+wheel.packages = ["python/robosense_py"]

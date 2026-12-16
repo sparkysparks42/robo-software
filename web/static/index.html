@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: 2026 mike costa <mike@mike-costa.com> -->
+<!-- SPDX-License-Identifier: MIT -->
+<html><head><title>{HOSTNAME}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{background:#111;margin:0;font-family:monospace;color:#ccc;
+     display:flex;flex-direction:column;align-items:center;padding:12px}
+h2{margin:6px 0;letter-spacing:2px}
+#video{width:100%;max-width:100%;border:1px solid #333;display:block}
+button{font-family:monospace;font-size:15px;padding:9px 16px;border:1px solid #555;
+       background:#222;color:#ccc;cursor:pointer;border-radius:4px}
+button.on{background:#1b5e20;border-color:#2e7d32;color:#fff}
+/* Mic is the one toggle that is red, not plain, when off: off means voice (even voice STOP) is dead. */
+button.micoff{background:#7f1d1d;border-color:#b71c1c;color:#fff}
+button.sm{font-size:12px;padding:7px 13px}
+/* Stop: the one control that must be unmistakable and unconditional -- red, bold, the widest button
+   in the action bar and first in it, always sent with no idle-gate in front of it. */
+button.danger{background:#b71c1c;border-color:#e53935;color:#fff;font-weight:bold;
+     font-size:16px;padding:11px 13px}
+button.danger:active{background:#8e0000}
+/* Heading: a small compass in the video's top-right corner, part of the status overlay. */
+#hdgovl{position:absolute;top:6px;right:6px;padding:3px;background:rgba(0,0,0,.6);border-radius:6px;
+     text-align:center;pointer-events:none}
+#compass{display:block;width:clamp(32px,8cqw,48px);height:auto}
+#hdg{font-size:clamp(9px,1.9cqw,12px);color:#ccc}
+.lbl{font-size:11px;color:#888}
+button.sm.warn{border-color:#8a5300;color:#ffb74d}
+button.halloween{background:#e65100;border-color:#ff9800;color:#fff;font-weight:bold}
+.ver{font-size:12px;font-weight:normal;color:#888;margin-left:8px}
+/* Status overlay: drawn by the browser over the <img>, not burned into the JPEG, so it costs the
+   robot nothing and the Status button can hide it without a round trip. pointer-events:none keeps
+   it from eating clicks on the video. Values show '--' when stale or missing, never a frozen number. */
+/* Bottom-left, two short lines. The vision process stamps fps/exposure/gain into the bottom-right
+   ~26% of the frame (mapping/camera_overlay.draw_camera_status_overlay), so the overlay is capped at
+   70% of the video's width, and its font scales with the video (cqw) so it stays two lines clear of
+   that stamp. */
+.video-wrap{position:relative;container-type:inline-size}
+#statusovl{position:absolute;bottom:6px;left:6px;max-width:70%;padding:2px 6px;
+     background:rgba(0,0,0,.6);border-radius:4px;font-size:clamp(8px,1.9cqw,11px);line-height:1.4;
+     text-align:left;color:#ccc;pointer-events:none}
+#statusovl .g{white-space:nowrap}
+.ovl.hidden{display:none}
+/* Too narrow to fit beside the stamp (phone: the jog pads leave the video ~150px): sit under the
+   video instead of over it. */
+@container (max-width:420px){
+  #statusovl{position:static;max-width:none;margin-top:2px;font-size:10px}
+}
+#statusovl .k{color:#888}
+/* Floor sensors: colour is driven by the sensor's own valid flag, per spec -- green means the
+   reading is trustworthy, red means it is not. The WORD (cliff/obstacle) carries the hazard. */
+.sv{color:#888}
+.sv.ok{color:#81c784}
+.sv.warn{color:#ffb74d}
+.sv.bad{color:#ef5350}
+#ovSensors .ok{color:#81c784}
+#ovSensors .bad{color:#ef5350}
+/* Layout. Top: the jog pads (with the video toggles under them) beside the video, and the map beside
+   both on a wide window. Under them, one full-width action bar: STOP, the behaviour/map
+   buttons and volume, wrapping onto more rows as the window narrows, every button stretched so each
+   row fills the width. The pads and the video are wrapped together in .drive-video-row, which never
+   wraps (nowrap) -- they must stay level with each other at ANY viewport width, phone included. The
+   video is the only thing allowed to shrink there (flex:1 1 auto + min-width:0 on .video-wrap, #video
+   already width:100% so it tracks its shrunk container). */
+.toprow{display:flex;justify-content:center;width:100%;min-width:0}
+.drive-video-row{display:flex;flex-direction:row;flex-wrap:nowrap;gap:12px;align-items:flex-start;
+   flex:1 1 320px;min-width:0}
+.video-wrap{flex:1 1 auto;min-width:0;max-width:640px;text-align:center}
+.ctrl-col{display:flex;flex-direction:column;gap:8px;align-items:center;flex:0 0 auto}
+/* Video toggles under the camera pad: two columns, as wide as the pads. Green = on; the label
+   never changes. */
+.togs{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-self:stretch;margin-top:6px}
+.togs button{font-size:11px;padding:6px 4px}
+.actionbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:14px}
+.actionbar button{flex:1 1 auto}
+.actionbar button.danger{flex:3 1 160px}
+/* Jog pads. touch-action:none is required: without it a touch-drag scrolls the page and cancels
+   the pointer stream mid-hold, so the robot keeps its last command until the deadman fires. */
+.pad{text-align:center}
+.pad .padrow{display:flex;gap:5px;justify-content:center;margin:4px 0}
+.pad button{width:59px;height:35px;padding:0;font-size:12px;
+            touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad button.held{background:#1b5e20;border-color:#2e7d32;color:#fff}
+.pad button.warn{border-color:#8a5300;color:#ffb74d}
+.pad button.home{border-color:#555;color:#9e9e9e}
+.pad button:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+.volrow{display:flex;align-items:center;gap:6px;flex:2 1 220px}
+.volrow input[type=range]{flex:1;accent-color:#2e7d32}
+.volrow #volVal{width:34px;text-align:right}
+.map-wrap{text-align:center;margin-top:16px;min-width:0;grid-area:map}
+#map{max-width:100%;max-height:700px;border:1px solid #333;background:#181818;
+     display:block;margin:0 auto;cursor:zoom-in}
+#map.expanded{max-height:none;cursor:zoom-out}
+#mapPlaceholder{display:none;max-width:100%;height:200px;border:1px solid #333;background:#181818;
+     margin:0 auto;color:#888;align-items:center;justify-content:center;font-size:13px}
+/* Mobile-first default: one column -- pads+video, then the action bar (so STOP stays near the
+   top), then the map. A wide window switches to a grid with the map beside pads+video and the action
+   bar spanning both underneath; the map's height is capped there so the bar stays on screen without
+   scrolling (click the map to expand it). Same markup either way. */
+.page-row{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"main" "bar" "map";
+          width:100%;max-width:1800px}
+.toprow{grid-area:main}
+.actionbar{grid-area:bar}
+@media (min-width:1200px){
+  .page-row{grid-template-columns:minmax(0,880px) minmax(0,1fr);grid-template-areas:"main map" "bar bar";
+            column-gap:24px;align-items:start}
+  .map-wrap{margin-top:0}
+  #map{max-height:520px}
+}
+/* Save/Load-map popups: same dark palette as the rest of the page, centred fixed overlay.
+   display:none by default -- JS flips it to flex to open, back to none to close. */
+.modalbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);
+     align-items:center;justify-content:center;z-index:10}
+.modal{background:#181818;border:1px solid #444;border-radius:6px;padding:16px;min-width:240px;
+     max-width:90vw;display:flex;flex-direction:column;gap:10px}
+.modal input{font-family:monospace;font-size:14px;padding:7px 9px;border:1px solid #555;
+     background:#111;color:#ccc;border-radius:4px}
+.modalrow{display:flex;gap:8px;justify-content:flex-end}
+.modallist{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow-y:auto;min-width:200px}
+.modallist button{text-align:left}
+.modallist .lbl{padding:4px 0}
+</style></head>
+<body>
+<h2>{HOSTNAME} cam <span class="ver">{VERSION}</span></h2>
+<div class="page-row">
+<div class="toprow" id="jogpads" oncontextmenu="return false">
+  <div class="drive-video-row">
+    <div class="ctrl-col">
+      <div class="pad">
+        <div class="lbl">DRIVE</div>
+        <div class="padrow"><button disabled data-ep="/jog/drive" data-dir="fwd">&#9650; FWD</button></div>
+        <div class="padrow">
+          <button disabled data-ep="/jog/drive" data-dir="ccw">&#8634; CCW</button>
+          <button disabled data-ep="/jog/drive" data-dir="cw">CW &#8635;</button>
+        </div>
+        <div class="padrow"><button class="warn" disabled data-ep="/jog/drive" data-dir="rev">&#9660; REV</button></div>
+      </div>
+      <div class="pad">
+        <div class="lbl">CAMERA</div>
+        <div class="padrow"><button disabled data-ep="/jog/cam" data-dir="up">&#9650;</button></div>
+        <div class="padrow">
+          <button disabled data-ep="/jog/cam" data-dir="left">&#9664;</button>
+          <button class="home" disabled data-ep="/jog/cam" data-dir="center">&#8962;</button>
+          <button disabled data-ep="/jog/cam" data-dir="right">&#9654;</button>
+        </div>
+        <div class="padrow"><button disabled data-ep="/jog/cam" data-dir="down">&#9660;</button></div>
+      </div>
+      <div class="togs">
+        <button id="ovl" onclick="toggleOverlay()" title="8x8 ToF overlay">8x8</button>
+        <button id="statusbtn" onclick="toggleStatus()" title="Status overlay">Status</button>
+        <button id="laser" onclick="toggleLaser()" style="display:none">Laser</button>
+        <button id="focusbtn" onclick="toggleFocus()" title="Lens focus score">Focus</button>
+        <button id="mic" onclick="micToggle()" title="Wake-word listening (green = listening)">Mic</button>
+      </div>
+    </div>
+    <div class="video-wrap">
+      <img id="video" src="/stream">
+      <div id="hdgovl" class="ovl">
+        <svg id="compass" width="48" height="48" viewBox="0 0 128 128">
+          <circle cx="64" cy="64" r="60" fill="none" stroke="#999" stroke-width="1"/>
+          <line x1="64" y1="6" x2="64" y2="16" stroke="#aaa"/>
+          <line x1="64" y1="112" x2="64" y2="122" stroke="#aaa"/>
+          <line x1="6" y1="64" x2="16" y2="64" stroke="#aaa"/>
+          <line x1="112" y1="64" x2="122" y2="64" stroke="#aaa"/>
+          <text x="64" y="24" fill="#ccc" font-size="11" text-anchor="middle">0</text>
+          <text x="102" y="68" fill="#ccc" font-size="11" text-anchor="middle">R</text>
+          <text x="26" y="68" fill="#ccc" font-size="11" text-anchor="middle">L</text>
+          <g id="needle">
+            <polygon points="64,14 57,64 71,64" fill="#e53935"/>
+            <polygon points="64,114 57,64 71,64" fill="#aaa"/>
+          </g>
+          <circle cx="64" cy="64" r="4" fill="#ccc"/>
+        </svg>
+        <div id="hdg">--&deg;</div>
+      </div>
+      <div id="statusovl" class="ovl">
+        <div><span class="g"><span class="k">TLT</span> <span id="ovTilt" class="sv">--</span></span>
+          <span class="g"><span class="k">FLR</span> <span id="floorL" class="sv">--</span>/<span
+            id="floorR" class="sv">--</span></span>
+          <span class="g"><span class="k">BAT</span> <span id="ovBatt" class="sv">--</span></span></div>
+        <div><span class="g"><span class="k">Sensors</span> <span id="ovSensors" class="sv">--</span></span></div>
+        <div><span class="g"><span class="k">CPU</span> <span id="ovCpu" class="sv">--</span></span>
+          <span class="g"><span class="k">RAM</span> <span id="ovRam" class="sv">--</span></span>
+          <span class="g"><span class="k">CORAL</span> <span id="ovCoral" class="sv">--</span></span></div>
+        <div id="focusrow" style="display:none"><span class="g"><span class="k">FOCUS</span> <span id="ovFocus"
+          class="sv">--</span></span> <span class="g"><span class="k">BEST</span> <span id="ovFocusBest"
+          class="sv">--</span></span> <span id="ovFocusBar" class="sv"></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="actionbar">
+  <button class="danger" id="stop" onclick="stopNow()">STOP</button>
+  <button class="sm" id="imureset" onclick="imuReset()">Reset Heading</button>
+  <button class="sm" id="imurecal" onclick="imuRecal()">Recalibrate IMU</button>
+  <button class="sm" id="relocalize" onclick="relocalize()">Relocalize</button>
+  <button class="sm" id="mapstart" onclick="mapStart()">Map</button>
+  <button class="sm" id="explorestart" onclick="exploreStart()">Explore</button>
+  <button class="sm" id="scanstart" onclick="scanStart()">Scan</button>
+  <button class="sm" id="securitystart" onclick="securityStart()">Security</button>
+  <button class="sm" id="manualmap" onclick="manualMapStart()">Manual Map</button>
+  <button class="sm" id="dance" onclick="danceStart()">Dance</button>
+  <button class="sm halloween" id="halloween" onclick="halloweenStart()">Halloween</button>
+  <button class="sm" id="followme" onclick="followMe()">Follow Me</button>
+  <button class="sm" id="comehere" onclick="comeHere()">Come Here</button>
+  <button class="sm" id="dock" onclick="dockStart()" title="Go to the dock on the map, then dock">Dock</button>
+  <button class="sm" id="scan360" onclick="scan360()">360 Scan</button>
+  <button class="sm" id="mapclear" onclick="mapClear()">Clear Map</button>
+  <button class="sm" id="mapsave" onclick="mapSaveOpen()">Save Map</button>
+  <button class="sm" id="mapload" onclick="mapLoadOpen()">Load Map</button>
+  <button class="sm warn" id="restart" onclick="restartService()">Restart Service</button>
+  <div class="volrow">
+    <span class="lbl">VOL</span>
+    <input type="range" id="volSlider" min="0" max="100" value="0"
+           oninput="volumeInput(this.value)" onchange="volumeSet(this.value)">
+    <span id="volVal" class="lbl">--%</span>
+  </div>
+</div>
+<div class="map-wrap">
+  <img id="map" src="/map" onerror="mapMissing()" onload="mapPresent()"
+       onclick="this.classList.toggle('expanded')">
+  <div id="mapPlaceholder">no map saved yet &mdash; run <code>robo map</code> to start one</div>
+  <div class="lbl">occupancy map &mdash; updates while scanning/roaming (click to expand)</div>
+</div>
+</div>
+<div id="mapSaveBackdrop" class="modalbg">
+  <div class="modal">
+    <div class="lbl">Save current map as:</div>
+    <input id="mapSaveName" type="text" maxlength="64" placeholder="name (letters/digits/_/-)">
+    <div class="modalrow">
+      <button class="sm" onclick="mapSaveConfirm()">Save</button>
+      <button class="sm" onclick="mapSaveCancel()">Cancel</button>
+    </div>
+  </div>
+</div>
+<div id="mapLoadBackdrop" class="modalbg">
+  <div class="modal">
+    <div class="lbl">Saved maps:</div>
+    <div id="mapLoadList" class="modallist"></div>
+    <div class="modalrow">
+      <button class="sm" onclick="mapLoadCancel()">Cancel</button>
+    </div>
+  </div>
+</div>
+<script>
+function mapMissing(){
+  document.getElementById('map').style.display='none';
+  document.getElementById('mapPlaceholder').style.display='flex';
+}
+function mapPresent(){
+  document.getElementById('map').style.display='block';
+  document.getElementById('map').style.opacity=1;
+  document.getElementById('mapPlaceholder').style.display='none';
+}
+function setOvl(on){
+  var b=document.getElementById('ovl');
+  b.classList.toggle('on',!!on);
+}
+function toggleOverlay(){
+  fetch('/overlay/toggle').then(r=>r.json()).then(s=>setOvl(s.on)).catch(function(){});
+}
+function setLaser(s){
+  var b=document.getElementById('laser');
+  b.style.display=s.present?'':'none';
+  b.classList.toggle('on',!!s.on);
+}
+function toggleLaser(){
+  fetch('/laser/toggle').then(r=>r.json()).then(setLaser).catch(function(){});
+}
+/* Focus: the vision process's sharpness score (variance of the Laplacian, middle of the frame) at
+   4 Hz while turning the lens. BEST is the highest since the readout was switched on; the bar and
+   colour show the current score against it (green within 5%), so turn toward the peak and back. */
+var focusTimer=null, focusBest=0, focusTs=null;
+function pollFocus(){
+  fetch('/focus').then(r=>r.json()).then(function(s){
+    if(!s.ok){ setSv('ovFocus','--',''); return; }
+    if(s.ts===focusTs) return;
+    focusTs=s.ts;
+    if(s.focus>focusBest) focusBest=s.focus;
+    var f=focusBest>0 ? s.focus/focusBest : 0;
+    setSv('ovFocus', s.focus.toFixed(0), f>=0.95 ? 'ok' : (f>=0.8 ? 'warn' : 'bad'));
+    setSv('ovFocusBest', focusBest.toFixed(0), '');
+    var n=Math.round(f*20);
+    setSv('ovFocusBar', '#'.repeat(n)+'.'.repeat(20-n)+' '+(f*100).toFixed(0)+'%', '');
+  }).catch(function(){});
+}
+function toggleFocus(){
+  var b=document.getElementById('focusbtn');
+  var on=focusTimer===null;
+  if(on){ focusBest=0; focusTs=null; pollFocus(); focusTimer=setInterval(pollFocus,250); }
+  else { clearInterval(focusTimer); focusTimer=null; }
+  b.classList.toggle('on',on);
+  document.getElementById('focusrow').style.display=on?'':'none';
+}
+function pollLaser(){fetch('/laser/state').then(r=>r.json()).then(setLaser).catch(function(){});}
+pollLaser();
+setInterval(pollLaser,2000);
+function flash(id,txt){
+  var b=document.getElementById(id);
+  var o=b.textContent;
+  b.textContent=txt;
+  setTimeout(function(){b.textContent=o;},1200);
+}
+function imuReset(){
+  fetch('/imu/reset').then(r=>r.json())
+    .then(function(s){flash('imureset',s.ok?'Heading reset':'FAILED');})
+    .catch(function(){flash('imureset','FAILED');});
+}
+function imuRecal(){
+  fetch('/imu/recal').then(r=>r.json())
+    .then(function(s){flash('imurecal',s.ok?'Recalibrating...':'FAILED');})
+    .catch(function(){flash('imurecal','FAILED');});
+}
+function relocalize(){
+  fetch('/relocalize').then(r=>r.json())
+    .then(function(s){flash('relocalize',s.ok?'Relocalizing...':'FAILED');})
+    .catch(function(){flash('relocalize','FAILED');});
+}
+function restartService(){
+  if(!confirm('Restart robot.service? The robot stops and this page reconnects in a few seconds.')) return;
+  fetch('/restart').then(r=>r.json())
+    .then(function(s){flash('restart',s.ok?'Restarting...':'FAILED');})
+    .catch(function(){flash('restart','FAILED');});
+}
+function stopNow(){
+  fetch('/stop').then(r=>r.json())
+    .then(function(s){flash('stop',s.ok?'STOPPED':'FAILED');})
+    .catch(function(){flash('stop','FAILED');});
+}
+function mapStart(){
+  fetch('/map/start').then(r=>r.json())
+    .then(function(s){flash('mapstart',s.ok?'Mapping...':'FAILED');})
+    .catch(function(){flash('mapstart','FAILED');});
+}
+function exploreStart(){
+  fetch('/explore/start').then(r=>r.json())
+    .then(function(s){flash('explorestart',s.ok?'Exploring...':'FAILED');})
+    .catch(function(){flash('explorestart','FAILED');});
+}
+function manualMapStart(){
+  fetch('/manual-map/start').then(r=>r.json())
+    .then(function(s){flash('manualmap',s.ok?'Drive + map (STOP to end)':'FAILED');})
+    .catch(function(){flash('manualmap','FAILED');});
+}
+function danceStart(){
+  fetch('/dance/start').then(r=>r.json())
+    .then(function(s){flash('dance',s.ok?'Dance requested (STOP to end)':'FAILED');})
+    .catch(function(){flash('dance','FAILED');});
+}
+function scanStart(){
+  fetch('/scan/start').then(r=>r.json())
+    .then(function(s){flash('scanstart',s.ok?'Scanning (STOP to end)':'FAILED');})
+    .catch(function(){flash('scanstart','FAILED');});
+}
+function securityStart(){
+  fetch('/security/start').then(r=>r.json())
+    .then(function(s){flash('securitystart',s.ok?'Guarding (STOP to end)':'FAILED');})
+    .catch(function(){flash('securitystart','FAILED');});
+}
+function halloweenStart(){
+  fetch('/halloween/start').then(r=>r.json())
+    .then(function(s){flash('halloween',s.ok?'Haunting (STOP to end)':'FAILED');})
+    .catch(function(){flash('halloween','FAILED');});
+}
+function followMe(){
+  fetch('/follow-me/start').then(r=>r.json())
+    .then(function(s){flash('followme',s.ok?'Following (STOP to end)':'FAILED');})
+    .catch(function(){flash('followme','FAILED');});
+}
+function comeHere(){
+  fetch('/come-here/start').then(r=>r.json())
+    .then(function(s){flash('comehere',s.ok?'Coming...':'FAILED');})
+    .catch(function(){flash('comehere','FAILED');});
+}
+function dockStart(){
+  fetch('/dock/start').then(r=>r.json())
+    .then(function(s){flash('dock',s.ok?'Docking (STOP to end)':'FAILED');})
+    .catch(function(){flash('dock','FAILED');});
+}
+var scan360Busy=false;
+function scan360(){
+  if(scan360Busy) return;
+  fetch('/scan360').then(r=>r.json())
+    .then(function(s){
+      if(s.ok){
+        scan360Busy=true; setTimeout(function(){scan360Busy=false;},25000);
+        flash('scan360','Scanning...');
+      }else{
+        flash('scan360',s.reason==='not_manual_map'?'Start Manual Map first':'FAILED');
+      }
+    })
+    .catch(function(){flash('scan360','FAILED');});
+}
+function mapClear(){
+  if(!confirm('Archive the current map and start a fresh, empty one?')) return;
+  fetch('/map/clear').then(r=>r.json())
+    .then(function(s){flash('mapclear',s.ok?'Cleared':'FAILED');})
+    .catch(function(){flash('mapclear','FAILED');});
+}
+/* Volume slider: dragging only updates the on-screen label (volumeInput, fired on every 'input'
+   event) so a drag doesn't flood the FIFO with a command per pixel of travel. The actual FIFO
+   write (volumeSet) fires on 'change' -- release/blur -- same debounce shape as the jog pad's
+   deadman-lease design note above, just for a control that doesn't need a lease at all. */
+function volumeInput(v){
+  document.getElementById('volVal').textContent=v+'%';
+}
+function volumeSet(v){
+  fetch('/volume/set?value='+encodeURIComponent(v)).catch(function(){});
+}
+/* Mic toggle: wake-word listening on/off (robot_speech.ListeningFlag). Green = listening, like the
+   other toggles, but red (not plain) when off. The click writes through the FIFO; the colour
+   follows the polled state, not the click, so it always shows what the robot is actually doing. */
+var micOn=null;
+function micShow(on){
+  micOn=on;
+  var b=document.getElementById('mic');
+  b.classList.toggle('on',on);
+  b.classList.toggle('micoff',!on);
+}
+function micToggle(){
+  if(micOn===null) return;
+  var want=!micOn;
+  fetch('/listen/set?on='+(want?1:0)).then(r=>r.json()).then(function(s){
+    if(s.ok) setTimeout(pollListen, 300);
+  }).catch(function(){});
+}
+function pollListen(){
+  fetch('/listen').then(r=>r.json()).then(function(s){
+    if(s.ok) micShow(!!s.listening);
+  }).catch(function(){});
+}
+setInterval(pollListen, 3000);
+pollListen();
+function pollVolume(){
+  fetch('/volume').then(r=>r.json()).then(function(s){
+    var slider=document.getElementById('volSlider');
+    /* Don't clobber the slider (or the label) while the user's thumb is on it -- a poll landing
+       mid-drag would fight the drag and make the control feel broken. */
+    if(document.activeElement===slider) return;
+    if(s && s.ok){
+      slider.value=s.volume;
+      document.getElementById('volVal').textContent=s.volume+'%';
+    }else{
+      document.getElementById('volVal').textContent='--%';
+    }
+  }).catch(function(){});
+}
+setInterval(pollVolume, 3000);
+pollVolume();
+var MAP_NAME_RE=/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+function mapSaveOpen(){
+  document.getElementById('mapSaveName').value='';
+  document.getElementById('mapSaveBackdrop').style.display='flex';
+  document.getElementById('mapSaveName').focus();
+}
+function mapSaveCancel(){
+  document.getElementById('mapSaveBackdrop').style.display='none';
+}
+function mapSaveConfirm(){
+  var name=document.getElementById('mapSaveName').value.trim();
+  if(!MAP_NAME_RE.test(name)){
+    alert('name must be letters/digits/underscore/hyphen, up to 64 chars, starting with a letter or digit');
+    return;
+  }
+  mapSaveCancel();
+  fetch('/map/save?name='+encodeURIComponent(name)).then(r=>r.json())
+    .then(function(s){flash('mapsave',s.ok?'Saved':'FAILED');})
+    .catch(function(){flash('mapsave','FAILED');});
+}
+document.addEventListener('keydown',function(ev){
+  if(ev.key!=='Enter') return;
+  if(document.activeElement===document.getElementById('mapSaveName')) mapSaveConfirm();
+});
+function mapLoadOpen(){
+  var list=document.getElementById('mapLoadList');
+  list.innerHTML='<div class="lbl">loading...</div>';
+  document.getElementById('mapLoadBackdrop').style.display='flex';
+  fetch('/map/list').then(r=>r.json()).then(function(s){
+    var names=(s&&s.ok)?(s.maps||[]):[];
+    if(!names.length){ list.innerHTML='<div class="lbl">no saved maps yet</div>'; return; }
+    list.innerHTML='';
+    names.forEach(function(name){
+      var b=document.createElement('button');
+      b.className='sm';
+      b.textContent=name;
+      b.onclick=function(){ mapLoadConfirm(name); };
+      list.appendChild(b);
+    });
+  }).catch(function(){ list.innerHTML='<div class="lbl">failed to load list</div>'; });
+}
+function mapLoadCancel(){
+  document.getElementById('mapLoadBackdrop').style.display='none';
+}
+function mapLoadConfirm(name){
+  mapLoadCancel();
+  fetch('/map/load?name='+encodeURIComponent(name)).then(r=>r.json())
+    .then(function(s){flash('mapload',s.ok?'Loaded':'FAILED');})
+    .catch(function(){flash('mapload','FAILED');});
+}
+fetch('/overlay/state').then(r=>r.json()).then(s=>setOvl(s.on)).catch(function(){});
+/* ---- hold-to-move jog ------------------------------------------------------
+   The browser is never trusted to STOP the robot, only to keep it going: motion is a lease that
+   these keepalives renew. A crashed tab, a dropped link or a swallowed pointerup simply stops
+   renewing it and the server-side deadman cuts the motors. The explicit stop below is an
+   optimisation, not the safety mechanism. */
+var jog={t:null,ep:null,dir:null,btn:null,ms:150};
+function jogSend(ep,dir){fetch(ep+'?dir='+dir+'&t='+Date.now()).catch(function(){});}
+function jogStart(ev){
+  var b=ev.currentTarget;
+  if(b.disabled) return;
+  ev.preventDefault();
+  if(ev.pointerId!==undefined&&b.setPointerCapture){try{b.setPointerCapture(ev.pointerId);}catch(e){}}
+  jogBegin(b);
+}
+function jogBegin(b){
+  var ep=b.getAttribute('data-ep'), dir=b.getAttribute('data-dir');
+  jogRelease();
+  jog.ep=ep; jog.dir=dir; jog.btn=b; b.classList.add('held');
+  jogSend(ep,dir);
+  jog.t=setInterval(function(){jogSend(ep,dir);},jog.ms);
+}
+function jogRelease(){
+  if(jog.t){clearInterval(jog.t);jog.t=null;}
+  if(jog.btn){jog.btn.classList.remove('held');jog.btn=null;}
+  if(jog.ep){jogSend(jog.ep,'stop');jog.ep=null;jog.dir=null;}
+}
+(function(){
+  var pads=document.querySelectorAll('#jogpads button[data-ep]');
+  for(var i=0;i<pads.length;i++){
+    /* pointerdown alone covers mouse, touch and pen; also binding mousedown/touchstart
+       would double-fire. */
+    pads[i].addEventListener('pointerdown', jogStart);
+    pads[i].addEventListener('pointerup', jogRelease);
+    pads[i].addEventListener('pointercancel', jogRelease);
+    pads[i].addEventListener('pointerleave', jogRelease);
+  }
+  window.addEventListener('pointerup', jogRelease);
+  /* Arrow keys drive the chassis, WASD aim the camera. Both press the on-screen buttons (and so use
+     the same deadman keepalive). One direction at a time; a key-up only releases if it belongs to the
+     direction currently held. */
+  var keyDir={
+    arrowup:['/jog/drive','fwd'], arrowdown:['/jog/drive','rev'],
+    arrowleft:['/jog/drive','ccw'], arrowright:['/jog/drive','cw'],
+    w:['/jog/cam','up'], s:['/jog/cam','down'], a:['/jog/cam','left'], d:['/jog/cam','right']};
+  function keyBtn(ev){
+    var t=ev.target&&ev.target.tagName;
+    if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'||ev.ctrlKey||ev.metaKey||ev.altKey) return null;
+    var k=keyDir[(ev.key||'').toLowerCase()];
+    if(!k) return null;
+    return document.querySelector('#jogpads button[data-ep="'+k[0]+'"][data-dir="'+k[1]+'"]');
+  }
+  document.addEventListener('keydown',function(ev){
+    var b=keyBtn(ev); if(!b) return;
+    ev.preventDefault();
+    if(ev.repeat||b.disabled||jog.btn===b) return;
+    jogBegin(b);
+  });
+  document.addEventListener('keyup',function(ev){
+    var b=keyBtn(ev); if(!b) return;
+    ev.preventDefault();
+    if(jog.btn===b) jogRelease();
+  });
+  window.addEventListener('blur', jogRelease);
+  window.addEventListener('pagehide', jogRelease);
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) jogRelease(); });
+})();
+function setJogEnabled(ok){
+  if(!ok) jogRelease();   /* releases a held button if the robot leaves idle under us */
+  var pads=document.querySelectorAll('#jogpads button[data-ep]');
+  for(var i=0;i<pads.length;i++){ pads[i].disabled=!ok; }
+}
+/* Status overlay on/off is a per-browser view preference, so it lives in localStorage (default on),
+   not on the robot. */
+function statusOn(){
+  try{ return localStorage.getItem('statusOverlay')!=='off'; }catch(e){ return true; }
+}
+function setStatusBtn(on){
+  var b=document.getElementById('statusbtn');
+  b.classList.toggle('on',on);
+  document.getElementById('statusovl').classList.toggle('hidden',!on);
+  document.getElementById('hdgovl').classList.toggle('hidden',!on);
+}
+function toggleStatus(){
+  var on=!statusOn();
+  try{ localStorage.setItem('statusOverlay', on?'on':'off'); }catch(e){}
+  setStatusBtn(on);
+  if(on) pollStatus();
+}
+setStatusBtn(statusOn());
+function setSv(id,text,cls){
+  var el=document.getElementById(id);
+  el.textContent=text;
+  el.className='sv'+(cls?' '+cls:'');
+}
+/* Tilt: degrees off level, coloured by tip state (green upright, yellow tilted, red otherwise);
+   INV is spelled out since an inverted robot can read a small angle. */
+function setTip(d){
+  if(!d || !d.ok || !d.tip_ok){ setSv('ovTilt','--',''); return; }
+  var s=(d.tip_state||'unknown');
+  var txt=(d.tilt_deg||0).toFixed(0)+'\u00b0';
+  if(s==='inverted') txt+=' INV';
+  var cls = s==='upright' ? 'ok' : (s==='tilted' ? 'warn' : (s==='unknown' ? '' : 'bad'));
+  setSv('ovTilt',txt,cls);
+}
+/* Downward ToF readout. Per sensor: the distance, or the WORD cliff/obstacle when that sensor is
+   reporting one. Colour tracks the sensor's valid flag only -- green trustworthy, red not.
+   Stale or missing data shows '--' rather than a last-known number: a frozen sensor thread must
+   never display a confident distance. */
+function setFloor(d){
+  var f=(d && d.floor_ok) ? (d.floor||{}) : null;
+  var ids={left:'floorL', right:'floorR'};
+  for(var side in ids){
+    var el=document.getElementById(ids[side]);
+    if(!el) continue;
+    var s=f?f[side]:null;
+    if(!s || s.state==='unknown'){ el.textContent='--'; el.className='sv'; continue; }
+    if(s.state==='error'){ el.textContent='ERR'; }
+    else if(s.state==='cliff'){ el.textContent='CLIFF'; }
+    else if(s.state==='obstacle'){ el.textContent='OBST'; }
+    else { el.textContent=(typeof s.distance_cm==='number'?s.distance_cm.toFixed(0):'--'); }
+    /* A cliff is ALWAYS red, even when the sensor is working perfectly and the reading is valid:
+       a green CLIFF read as reassuring, which is exactly backwards. Otherwise colour still tracks
+       the valid flag. */
+    el.className='sv '+((s.state==='cliff'||s.state==='error'||!s.valid)?'bad':'ok');
+  }
+}
+/* Battery: green >80%, red <30%, yellow otherwise; gray N/A when there's no functional sensor
+   (or, edge case, a sensor answering but with no valid percent -- can't colour-tier that either). */
+function setBatt(d){
+  var b=(d && d.battery_ok) ? d.battery : null;
+  if(!b || typeof b.percent!=='number'){ setSv('ovBatt','N/A',''); return; }
+  var pct=b.percent;
+  setSv('ovBatt', pct.toFixed(0)+'% '+b.voltage_v.toFixed(1)+'V', pct>80 ? 'ok' : (pct<30 ? 'bad' : 'warn'));
+}
+/* Sensor devices (the /imu `sensors` map, NativeSensorHubProxy.sensor_status), plus FLOW (the SPI
+   optical flow sensor) when it is enabled: each name green while it works, red with FAIL when it
+   doesn't. '--' when the robot can't say. FLOW reads "FLOW, SQUAL n": FLOW green while the sensor
+   works, red when it doesn't; SQUAL (the /imu `flow` block's surface quality) green at or above the
+   trust threshold, red below it or with no fresh sample ('--'). Whether the pose's travel comes from
+   flow is in FLOW's tooltip. */
+function setSensors(d){
+  var el=document.getElementById('ovSensors');
+  var s=d ? d.sensors : null;
+  if(!s || !Object.keys(s).length){ el.textContent='--'; el.className='sv'; return; }
+  el.className='sv';
+  el.textContent='';
+  var f=d.flow || null;
+  function add(cls, text, title){
+    if(el.childNodes.length) el.appendChild(document.createTextNode(' '));
+    var item=document.createElement('span');
+    item.className=cls;
+    item.textContent=text;
+    if(title) item.title=title;
+    el.appendChild(item);
+  }
+  Object.keys(s).forEach(function(k){
+    if(k==='FLOW' && f){
+      add(s[k] ? 'ok' : 'bad', 'FLOW,', !s[k] ? 'optical flow sensor not working'
+          : f.used ? 'travel comes from optical flow'
+          : f.for_travel ? 'flow data not good: the encoders carry travel'
+          : 'OPTICAL_FLOW_ODOMETRY is off: the encoders carry travel');
+      var good=typeof f.squal==='number' && f.squal>=f.min_squal;
+      add(good ? 'ok' : 'bad', 'SQUAL '+(typeof f.squal==='number' ? f.squal : '--'),
+          typeof f.squal==='number' ? 'surface quality; trusted at '+f.min_squal+' or more' : 'no fresh flow sample');
+      return;
+    }
+    add(s[k] ? 'ok' : 'bad', s[k] ? k : k+' FAIL');
+  });
+}
+/* CPU: busy % across all cores, then temperature. Colour follows temperature and the firmware
+   flags: green under 70C with nothing tripped, yellow for a soft cap (freq capped or 70-80C), red
+   for anything actively throttling/under-volting or 80C+. Under-voltage is called out by name since
+   it is the one flag that means "fix the power supply", not "let it cool down". */
+function setCpu(s){
+  var d=s ? (s.cpu||{}) : {};
+  var pct=(s && typeof s.cpu_percent==='number') ? s.cpu_percent.toFixed(0)+'%' : '--%';
+  if(typeof d.temp_c!=='number'){ setSv('ovCpu',pct,''); return; }
+  var t=d.temp_c;
+  var bad = d.throttled_now || d.under_voltage_now || t>=80;
+  var warn = d.freq_capped_now || d.temp_limit_now || t>=70;
+  var flags=[];
+  if(d.under_voltage_now) flags.push('UV');
+  if(d.throttled_now) flags.push('THROTTLE');
+  if(d.freq_capped_now) flags.push('CAP');
+  if(d.temp_limit_now) flags.push('TEMPLIM');
+  setSv('ovCpu', pct+' '+t.toFixed(0)+'C'+(flags.length?' '+flags.join(','):''),
+        bad ? 'bad' : (warn ? 'warn' : 'ok'));
+}
+function setRam(s){
+  var p=s ? s.ram_percent : null;
+  if(typeof p!=='number'){ setSv('ovRam','--',''); return; }
+  setSv('ovRam', p.toFixed(0)+'%', p>=90 ? 'bad' : (p>=75 ? 'warn' : 'ok'));
+}
+/* Coral: ON when the person or face detector is running on it. OFF in red when the stick is on USB
+   but nothing could use it (driver/model fallback), grey OFF when it is unplugged. */
+function setCoral(s){
+  var c=s ? s.coral : null;
+  if(!c){ setSv('ovCoral','--',''); return; }
+  if(c.on){ setSv('ovCoral','ON','ok'); }
+  else if(c.present){ setSv('ovCoral','OFF','bad'); }
+  else { setSv('ovCoral','OFF',''); }
+}
+function pollStatus(){
+  if(!statusOn()) return;
+  fetch('/status').then(r=>r.json())
+    .then(function(s){ setCpu(s); setRam(s); setCoral(s); })
+    .catch(function(){ setCpu(null); setRam(null); setCoral(null); });
+}
+setInterval(pollStatus, 2000);
+pollStatus();
+function pollImu(){
+  fetch('/imu').then(r=>r.json()).then(function(d){
+    if(d && d.ok){
+      var h=d.heading_deg;
+      /* heading_deg from /imu is already +=CW (server negates the raw +=CCW IMU value), and SVG's
+         rotate() is clockwise-positive on screen, so no extra sign flip is needed here. */
+      document.getElementById('needle').setAttribute('transform','rotate('+h+' 64 64)');
+      document.getElementById('hdg').textContent=h.toFixed(0)+'\u00b0';
+    }else{
+      document.getElementById('hdg').textContent='--\u00b0';
+    }
+    setTip(d);
+    setFloor(d);
+    setBatt(d);
+    setSensors(d);
+    if(d){
+      if(d.keepalive_ms) jog.ms=d.keepalive_ms;
+      setJogEnabled(!!d.jog_ok);
+    }
+  }).catch(function(){});
+}
+setInterval(pollImu, 200);
+pollImu();
+/* Plain re-fetched <img> rather than a streamed/pushed update: the mapping process re-renders the
+   PNG at most once a second (MAP_RENDER_EVERY_SEC, on its own clock whenever something changed --
+   mapping/proc.py), so polling at the same cadence is simpler and the
+   browser already caches nothing thanks to the server's Cache-Control header -- the query-string
+   cache-buster below is belt-and-braces for browsers/proxies that ignore it anyway. */
+function pollMap(){
+  document.getElementById('map').src = '/map?t=' + Date.now();
+}
+setInterval(pollMap, 1000);
+/* Video auto-reconnect. Unlike /imu (polled every 200ms) and /map (re-fetched every 1s), <img
+   src="/stream"> opens ONE long-lived multipart connection at page load and never re-requests, so
+   anything that kills that one connection leaves the tag sitting on its last frame forever, with
+   nothing to notice and retry -- unlike the polled widgets, which just succeed again on their next
+   cycle. Two DIFFERENT failure shapes need two different triggers:
+   1. The server side dies (robot.service restart): the OS closes the socket, and the browser
+      reliably fires 'error' on the <img> -- confirmed live against a real `systemctl restart`.
+   2. The client side stalls with NO error (laptop slept, tab was backgrounded): browsers throttle
+      or drop background-tab network connections without ever telling the <img> anything went
+      wrong -- it just silently stops receiving new multipart parts. /imu and /map recover from
+      this for free because they open a brand new request every poll; the video never does, so it
+      needs an explicit kick. 'error' cannot catch this case since nothing errors. */
+(function(){
+  var v=document.getElementById('video');
+  var retryTimer=null;
+  function reconnect(){
+    if(retryTimer) return;
+    retryTimer=setTimeout(function(){ retryTimer=null; v.src='/stream?t='+Date.now(); }, 2000);
+  }
+  v.addEventListener('error', reconnect);
+  /* Covers case 2: force a fresh connection whenever the tab/window becomes active again, since a
+     stalled background stream gives no other signal to act on. visibilitychange and focus overlap
+     in most browsers -- reconnectNow's own debounce (skip if we just reconnected) keeps a
+     simultaneous fire of both from opening two connections back to back. */
+  var lastReconnectNow=0;
+  function reconnectNow(){
+    var now=Date.now();
+    if(now-lastReconnectNow<1000) return;
+    lastReconnectNow=now;
+    v.src='/stream?t='+now;
+  }
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) reconnectNow(); });
+  window.addEventListener('focus', reconnectNow);
+})();
+</script>
+</body></html>

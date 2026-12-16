@@ -1,0 +1,19 @@
+[Unit]
+Description=hardware fault alerts to ntfy
+# Independent of robot.service, so a crashed or stopped robot service is still reported.
+# Install and configure as described in Documentation/SETUP.md.
+After=default.target
+
+[Service]
+ExecStart=%h/robot/robotenv/bin/python -u %h/robot/src/robosrc/tools/hw_alerts.py
+# NTFY_TOPIC and the optional NTFY_TOKEN; the robot's one topic, shared with robot.service's security alerts.
+EnvironmentFile=-%h/robot/src/robosrc/local/robot.env
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hw_alerts
+Type=simple
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

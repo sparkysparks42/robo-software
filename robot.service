@@ -1,0 +1,23 @@
+[Unit]
+Description=robot python service
+After=default.target robosense.service
+# The required native sensor daemon: started before robotmain, and
+# restarted/stopped with it (robosense.service is PartOf=robot.service).
+# Install the daemon as described in Documentation/SETUP.md.
+Wants=robosense.service
+
+[Service]
+ExecStart=%h/robot/robotenv/bin/python -u %h/robot/src/robosrc/robotmain.py
+# robosense_py, built in the source tree by the daemon's build (robosense/README.md).
+Environment=PYTHONPATH=%h/robot/src/robosrc/robosense/build/python
+# The robot's private environment: OPENAI_API_KEY, NTFY_TOPIC, INFLUX_*, other overrides (Documentation/SETUP.md).
+EnvironmentFile=-%h/robot/src/robosrc/local/robot.env
+
+StandardOutput=syslog
+StandardError=syslog
+SyslogIdentifier=robot_service
+Type=simple
+Restart=always
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,20 @@
+# User unit, like robot.service. Install:
+#   ln -sf ~/robot/src/robosrc/robosense/systemd/robosense.service ~/.config/systemd/user/
+# The robot's settings: local/robosense.toml (gitignored), copied from robosense/config/<example>.toml.
+[Unit]
+Description=robosense native sensor daemon
+# Restarting or stopping robot.service does the same to the daemon (one command for both); robot.service's
+# After= orders it: the daemon stops after robotmain and starts before it. Starting the daemon alone still works.
+PartOf=robot.service
+
+[Service]
+ExecStart=%h/robot/src/robosrc/robosense/build/robosense --config %h/robot/src/robosrc/local/robosense.toml
+Type=simple
+Restart=on-failure
+RestartSec=1
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=robosense
+
+[Install]
+WantedBy=default.target

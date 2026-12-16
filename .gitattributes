@@ -1,0 +1,41 @@
+# Binary assets -- MUST be marked, not inferred.
+#
+# With `core.autocrlf = true`, any
+# file git treats as text gets line-ending conversion on checkout/commit, and
+# doing that to a container format silently CORRUPTS it. FreeCAD `.FCStd`
+# files are ZIP archives, so they are exactly that hazard.
+#
+# Marking them `binary` also stops git attempting to diff or merge them, which
+# is right: a CAD document has no meaningful textual diff, and a merge of two
+# versions would produce an unopenable file rather than a conflict.
+
+*.FCStd  binary
+*.FCStd1 binary
+*.FCBak  binary
+
+# 3D geometry exports (gitignored by default, but marked in case one is ever
+# force-added deliberately).
+*.stl    binary
+*.step   binary
+*.stp    binary
+*.3mf    binary
+
+# Other binaries already living in this repo.
+*.pickle binary
+*.jpg    binary
+*.jpeg   binary
+*.png    binary
+*.tflite binary
+
+# Private development records never enter a public source export.
+/audits export-ignore
+/Documentation/PUBLIC_RELEASE_PLAN.md export-ignore
+/maps export-ignore
+/photos export-ignore
+/alerts export-ignore
+/security_images export-ignore
+/recordings export-ignore
+
+# Weights without confirmed public redistribution clearance remain private.
+/models/mobilefacenet_w600k_int8_edgetpu.tflite export-ignore
+/owwmodels/*.tflite export-ignore

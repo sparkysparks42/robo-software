@@ -1,0 +1,129 @@
+# robosense configuration for robot2 (Pi 5, custom motor PCB).
+# Installed as /etc/robosense/robosense.toml (a symlink to this file).
+# Values mirror config.py; a sensor that fails bring-up runs disabled.
+
+[daemon]
+i2c_bus = "/dev/i2c-1"
+shm_prefix = "robosense"
+other_cpus = [0, 1, 2]
+log_every_failure = false  # true: WARN on every failed sensor read after a good one (default: first, then 1 in 20)
+
+[daemon.bus]
+cpus = [3]
+fifo_priority = 10
+
+[battery]
+enable = true
+address = 0x41
+rate_hz = 0.5       # hard-capped at 1 Hz
+shunt_ohms = 0.1
+filter_window_sec = 10.0  # moving average over the last 5 readings
+cells_series = 10
+voltage_full_v = 13.6
+voltage_empty_v = 10.5
+
+[encoder]
+enable = true
+address = 0x73
+rate_hz = 50.0
+left_sign = -1
+right_sign = -1
+
+[imu]
+enable = true
+address = 0x69
+rate_hz = 225.0            # IMU_POLL_HZ: the chip's output data rate (1125 / (1 + div))
+gyro_lsb_per_dps = 131.0
+accel_lsb_per_g = 16384.0  # +-2 g
+bias_samples = 2250        # 10 s at 225 Hz
+gyro_deadband_dps = 0.08
+heading_sign = 1.0         # + = CCW
+yaw_scale_cw = 1.0043
+yaw_scale_ccw = 1.0042
+int_enable = true
+int_gpio_chip = "pinctrl-rp1"  # RP1 on the Pi 5 (gpiochip0 on kernel 6.12, gpiochip4 before)
+int_gpio_line = 7          # BCM 7 / pin 26
+int_warn_after_sec = 2.0
+
+[imu.tilt]                 # IMU_TILT_*: report only
+enable = true
+axis_forward = [0, 1.0]
+axis_left = [1, 1.0]
+axis_up = [2, 1.0]
+upright_ref_raw = [800.0, -600.0, 16270.0]
+tau_sec = 0.5
+gravity_tol_g = 0.25
+upright_max_deg = 5.0
+tipped_min_deg = 46.0
+hysteresis_deg = 2.0
+inverted_min_deg = 145.0
+dwell_sec = 0.75
+unknown_after_sec = 3.0
+fast_tau_sec = 0.1         # fast_tilt_* for the TILT_STOP_* motion stop (no dwell)
+
+[imu.stationary]           # IMU_STATIONARY_*
+enable = true
+gyro_std_dps = 2.5
+accel_std_g = 0.02
+variance_tau_sec = 0.3
+enter_dwell_sec = 1.0
+exit_dwell_sec = 0.0
+deadband_dps = 7.0         # IMU_STATIONARY_DEADBAND_DPS
+bias_tau_sec = 30.0
+bias_max_rate_dps_per_sec = 0.01
+recal_motion_sec = 120.0
+recal_max_age_sec = 600.0
+
+[servo]                    # PCA9685 servo hat; offsets and ramps stay in drivers/servo.py
+enable = true
+address = 0x40
+pwm_hz = 50.0              # what servosInit() leaves it at
+min_pulse_ms = 1.0         # pi_servo_hat: position 0
+max_pulse_ms = 2.0         # position 90
+position_min = [0.0, -40.0]    # servo.py _CLAMP_RANGE: channel 0 tilt, 1 pan
+position_max = [185.0, 130.0]
+
+[camera]                   # vision/pipeline.py's capture: OV9281, Y plane into the frame ring
+enable = true
+model = "ov9281"
+width = 1280               # config.CAMERA_CAPTURE_SIZE (config_local's CAMERA_CAPTURE_SIZE_OVERRIDE): native
+height = 800
+frame_duration_us = 8000   # config.CAMERA_MAX_EXPOSURE_MS = 8 (FrameDurationLimits min = max)
+exposure_value = 0.0       # config.CAMERA_EXPOSURE_VALUE; 0 = not set
+buffer_count = 6
+ring_slots = 8
+cpus = [2]
+fifo_priority = 5
+stall_sec = 2.0            # no frame for this long: restart the camera
+
+[proximity]                # the downward VL53L4CD pair; config.PROXIMITY_*
+enable = true
+rate_hz = 20.0             # PROXIMITY_POLL_HZ
+timing_budget_ms = 20      # drivers/vl53l4cd.py, continuous ranging
+xshut_gpio_chip = "pinctrl-rp1"
+left_xshut_line = 21       # BCM 21 / pin 40; low = shutdown
+right_xshut_line = 20      # BCM 20 / pin 38
+left_address = 0x30
+right_address = 0x31
+settle_sec = 0.15          # PROXIMITY_RECOVERY_SETTLE_SEC
+stall_sec = 1.0            # answering but no new measurement this long: reset it
+
+[distance_array]           # the VL53L5CX 8x8 on the head; config.VL53L5CX_*
+enable = true
+address = 0x32
+xshut_gpio_chip = "pinctrl-rp1"
+xshut_line = 16            # BCM 16 / pin 36
+xshut_reset_high = true    # this board pulls XSHUT down: high holds it in reset
+resolution = 64
+ranging_hz = 5             # VL53L5CX_RANGING_FREQ_HZ
+check_hz = 20.0            # data-ready polls (4 bytes each)
+settle_sec = 0.15          # VL53L5CX_RECOVERY_SETTLE_SEC
+chunk_bytes = 32           # longest transfer: the IMU interrupt is served between chunks
+
+[optical_flow]             # PMW3901 on SPI0 (Documentation/OPTICAL_FLOW_PLAN.md); off = SPI never opened, no stream
+enable = false             # needs dtoverlay=spi0-1cs,cs0_pin=27 in /boot/firmware/config.txt
+device = "/dev/spidev0.0"
+speed_hz = 2000000
+mode = 3
+rate_hz = 100.0
+retry_sec = 30.0           # missing or lost sensor: re-initialised this often

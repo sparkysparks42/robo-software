@@ -1,0 +1,70 @@
+name: robosense
+
+on:
+  push:
+    branches:
+      - main
+      - native-sensors
+      - release/licensing
+    paths:
+      - "robosense/**"
+      - ".github/workflows/robosense.yml"
+  pull_request:
+    paths:
+      - "robosense/**"
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitize: ["", "address,undefined", "thread"]
+    name: test (${{ matrix.sanitize || 'plain' }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtest-dev
+          python -m pip install nanobind==2.4.0 msgpack==1.1.0
+
+      # The runner's high-entropy ASLR breaks TSan's shadow memory mapping.
+      - name: Lower ASLR entropy for TSan
+        if: matrix.sanitize == 'thread'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: >
+          cmake -S robosense -B build -G Ninja
+          -DROBOSENSE_SANITIZE="${{ matrix.sanitize }}"
+          -DPython_EXECUTABLE="$(which python)"
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Unit tests
+        run: ./build/robosense_tests
+
+      - name: Python module smoke test
+        if: matrix.sanitize == ''
+        run: |
+          PYTHONPATH=build/python python -c "import robosense_py as rs; print(rs.SCHEMA_VERSION, rs.latest('battery'))"
+
+  # clang-tidy 14, the version robot2 (Debian bookworm) has, so local and CI runs agree.
+  clang-tidy:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libgtest-dev clang-tidy-14
+      - name: Configure
+        run: cmake -S robosense -B build -G Ninja -DROBOSENSE_BUILD_PYTHON=OFF
+      - name: clang-tidy
+        run: ls robosense/core/*.cpp robosense/drivers/*.cpp robosense/daemon/*.cpp robosense/tests/*.cpp | xargs -n1 clang-tidy-14 -p build --quiet

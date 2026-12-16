@@ -1,0 +1,26 @@
+name: public-source
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Export only reviewed tracked source
+        run: |
+          mkdir "$RUNNER_TEMP/public-source"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/public-source"
+      - name: Check private artifacts and deployment identifiers
+        run: python tools/check_public_source.py "$RUNNER_TEMP/public-source"
+      - name: Check model redistribution policy and notices
+        run: python tools/check_licenses.py "$RUNNER_TEMP/public-source"
+      - name: Scan exported source for secrets (redacted)
+        run: |
+          docker run --rm -v "$RUNNER_TEMP/public-source:/source:ro" \
+            zricethezav/gitleaks:v8.21.2 dir /source --redact --exit-code 1

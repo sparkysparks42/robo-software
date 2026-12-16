@@ -1,0 +1,16 @@
+# Dependencies needed to import and run the `test/` suite (see
+# migrate-unit-testing-to-github-plan.md) -- verified 2026-09-12 by a clean checkout with no
+# hardware, no config_local.py, and this exact file installed: 737/737 tests pass.
+#
+# Deliberately NOT here: face_recognition (needs dlib, no prebuilt wheel -- vision/facedetect.py
+# defers its import into detectFaces() so the test suite never needs it), pyalsaaudio (not
+# imported by the test suite -- audio_pipeline.py/audio_openai_realtime.py defer it the same way),
+# and websockets (only imported by audio_openai_realtime.py's RealtimeSession, which itself only
+# runs when AUDIO_INTERFACE="OPENAI_REALTIME" is selected -- see Documentation/SETUP.md).
+envoy
+numpy
+scipy
+opencv-python
+gpiozero
+openwakeword
+dt_apriltags

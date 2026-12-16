@@ -1,0 +1,122 @@
+# Tracked copy of robot2:/boot/firmware/config.txt for version control -- NOT auto-synced.
+# Update this file by hand whenever the live one changes; see AGENTS.md/README.md/
+# Documentation/plan-archive/PI5_MIGRATION_PLAN.md for context on individual settings.
+#
+# robot2 is a Raspberry Pi 5 (RP1 I/O controller) -- see Documentation/plan-archive/PI5_MIGRATION_PLAN.md for the full
+# migration rationale. robot1 (Pi 4B) has its own robot-configs/boot_config.pi4-example.txt --
+# each robot has its own complete file, kept in sync by hand with that machine's own
+# /boot/firmware/config.txt. Do not assume the two are identical.
+#
+# Deliberate deviation from Documentation/plan-archive/PI5_MIGRATION_PLAN.md's default recommendation: motor PWM stays on
+# GPIO18/19 (not moved to GPIO12/13) and proximity/8x8 XSHUT stay on their robot1 pins too --
+# operator wants minimal pin churn on this port, and this robot already has USB mic + USB speaker
+# installed, so the plan's I2S-DAC pin-freeing rationale doesn't apply. Confirmed via this device's
+# own /boot/firmware/overlays/README that GPIO18/19 use func=2 (Alt5) for PWM on RP1 too -- same as
+# Pi 4 -- so the pwm-2chan overlay line carries forward completely unchanged from robot1.
+
+# For more options and information see
+# http://rptl.io/configtxt
+# Some settings may impact device functionality. See link above for details
+
+# Enable I2C1 (GPIO2/3, physical pins 3/5) -- same pins as robot1, but RP1 needs the explicit
+# i2c1-pi5 overlay; the classic `dtparam=i2c_arm=on` is a no-op on Pi 5 (no /dev/i2c-1 node gets
+# created without it -- confirmed on this exact board).
+dtoverlay=i2c1-pi5,pins_2_3,baudrate=400000
+
+# Free GPIO7 (physical pin 26, CE1) for the ICM20948 IMU data-ready interrupt -- same as robot1.
+dtparam=spi=off
+
+# SPI0 for the PMW3901 optical flow board: MOSI GPIO10, MISO GPIO9, SCLK GPIO11, and chip select on
+# GPIO27 (pin 13) -- NOT the native CE pins: CE0 (GPIO8) is the motor PCB's right EN and CE1 (GPIO7)
+# is the IMU interrupt. Creates /dev/spidev0.0. Check `dtoverlay -h spi0-1cs` for the param names.
+#dtoverlay=spi0-1cs,cs0_pin=27
+
+# Raise the downstream USB port current budget from the 600mA default to 1.6A/port. This robot is
+# powered through a non-PD regulator (Documentation/plan-archive/PI5_MIGRATION_PLAN.md §8) and runs a USB mic + USB speaker
+# off the same budget -- confirmed needed to fix an audible dropout right at the start of playback.
+usb_max_current_enable=1
+
+# Uncomment some or all of these to enable the optional hardware interfaces
+#dtparam=i2c_arm=on
+#dtparam=i2s=on
+#dtparam=spi=on
+
+# Enable audio (loads snd_bcm2835) -- effectively a no-op on Pi 5 (no analog jack exists on this
+# board at all), left at the stock default since it costs nothing. Audio output is the USB speaker.
+dtparam=audio=on
+
+# Additional overlays and parameters are documented
+# /boot/firmware/overlays/README
+
+# Automatically load overlays for detected cameras
+camera_auto_detect=1
+
+# OV9281 global shutter camera -- third-party sensor, camera_auto_detect only recognizes official
+# Pi camera modules by ID EEPROM. Pi 5 has two CSI connectors (CAM0/CAM1); cable is physically
+# seated in CAM0. NOTE: camera bring-up has so far failed to power on the sensor on BOTH CAM0 and
+# CAM1 ("failed to power-on the sensor", i2cdetect saw nothing respond) -- looks like a cable/
+# seating issue, not a config problem. Needs physical inspection; verify with
+# `rpicam-hello --list-cameras` before trusting this line.
+dtoverlay=ov9281,cam0
+
+# Automatically load overlays for detected DSI displays
+display_auto_detect=1
+
+# Automatically load initramfs files, if found
+auto_initramfs=1
+
+# Enable DRM VC4 V3D driver
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Don't have the firmware create an initial video= setting in cmdline.txt.
+# Use the kernel's default instead.
+disable_fw_kms_setup=1
+
+# Run in 64-bit mode
+arm_64bit=1
+
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+# Run as fast as firmware / board allows
+arm_boost=1
+
+[cm4]
+# Enable host mode on the 2711 built-in XHCI USB controller.
+# This line should be removed if the legacy DWC2 controller is required
+# (e.g. for USB device mode) or if USB support is not required.
+otg_mode=1
+
+[cm5]
+dtoverlay=dwc2,dr_mode=host
+
+[all]
+
+enable_uart=1
+
+# Hold motor PWM pins low from the earliest firmware stage, before Linux/robotmain starts, so they
+# can't drift high and spin the motors during boot. Same pins as robot1 (GPIO18/19) -- deliberately
+# NOT moved to GPIO12/13 (Documentation/plan-archive/PI5_MIGRATION_PLAN.md's default suggestion): this robot already has USB
+# audio, so there's no reason to free GPIO18-21 for an I2S DAC it doesn't need.
+# UNVALIDATED on Pi 5's boot chain (different bootloader/EEPROM entirely from Pi 4's) -- watch the
+# boot window with wheels lifted across 2-3 real cold boots before trusting this unattended.
+gpio=18,19=op,dl
+
+# Hardware PWM (PWM0, channels 0/1) on GPIO18/19 for motor speed control. Confirmed via this
+# device's own overlay README that GPIO18/19 use func=2 (Alt5) on RP1 too, same as Pi 4 -- this
+# line is unchanged from robot1's.
+dtoverlay=pwm-2chan,pin=18,func=2,pin2=19,func2=2
+
+# Hold the downward VL53L4CD proximity pair's XSHUT lines low from the earliest firmware stage.
+# Same pins/rationale as robot1 -- see boot_config.pi4-example.txt and config.py's
+# PROXIMITY_LEFT/RIGHT_XSHUT_GPIO. UNVALIDATED on Pi 5, same caveat as above.
+gpio=20,21=op,dl
+
+# Hold the VL53L5CX 8x8 ToF's XSHUT line high (held in reset) from the earliest firmware stage.
+# Same pin/rationale as robot1 -- see config.py's VL53L5CX_XSHUT_GPIO. UNVALIDATED on Pi 5.
+gpio=16=op,dh
+
+# Custom PCB switched outputs (IR LEDs ir1 GPIO24 / ir2 GPIO17, laser GPIO12, aux3v3 GPIO13): driven low (off)
+# from the earliest firmware stage, so nothing switches on while the robot service starts. Same as robot1.
+gpio=12,13,17,24=op,dl

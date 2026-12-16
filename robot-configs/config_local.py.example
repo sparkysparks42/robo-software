@@ -1,0 +1,28 @@
+# Template for a robot's local/config_local.py (the repo's gitignored local/ folder), which overrides
+# config.py constants for one physical machine. Only define what differs; everything else keeps
+# config.py's default.
+#
+# Example: a robot with an OV9281 (mono, global shutter) instead of config.py's default OV5647.
+
+# CAMERA_MODEL = "ov9281"  # matches config.py's CAMERA_MODEL_OV9281 value
+
+
+# OpenAI Realtime voice agent instead of the local openwakeword pipeline:
+# AUDIO_INTERFACE = "OPENAI_REALTIME"  # matches config.py's AUDIO_INTERFACE_OPENAI_REALTIME value
+
+# Neural TTS instead of espeak -- see config.py's TTS_ENGINE comment for the latency tradeoff, and
+# Documentation/SETUP.md section 2 for the `pip install piper-tts` + voice model download this needs first:
+# TTS_ENGINE = "PIPER"  # matches config.py's TTS_ENGINE_PIPER value
+
+# Coral USB Edge TPU (Documentation/plan-archive/CORAL_PLAN.md): both detectors use one automatically when it is plugged in. To keep a
+# robot on the CPU / dlib HOG even with a Coral attached:
+# PERSON_DETECT_ACCEL = "CPU"  # matches config.py's PERSON_DETECT_ACCEL_CPU value
+# FACE_DETECT_ACCEL = "CPU"    # matches config.py's FACE_DETECT_ACCEL_CPU value
+# A robot with a Coral: power-cycle USB when the Coral is missing too, not only when it fails to load.
+# CORAL_USB_POWER_HUB is the uhubctl hub whose ports power it ("1-1" on a Pi 4; `sudo uhubctl` lists them).
+# CORAL_EXPECTED = True
+# CORAL_USB_POWER_HUB = "1-1"
+#
+# Do NOT put OPENAI_API_KEY here: these files are committed and hold plain, non-secret constants only.
+# Set OPENAI_API_KEY in local/robot.env instead (robot.service loads it), or in the shell that starts
+# robotmain.py directly for dev.

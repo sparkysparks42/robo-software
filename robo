@@ -1,0 +1,622 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 mike costa <mike@mike-costa.com>
+# SPDX-License-Identifier: MIT
+
+set -euo pipefail
+TMPDIR_DEFAULT="${TMPDIR:-/tmp}"
+FIFO="${ROBO_CMD_FIFO:-$TMPDIR_DEFAULT/robo_cmd.pipe}"
+# Same directory robotmain.py's own REPO_ROOT resolves to (Path(__file__).resolve().parent) --
+# this script lives at the repo root alongside it, so `maps/saved` here is the exact directory
+# robotmain.py reads/writes via config.MAP_SAVED_DIR. Needed only for `robo map --list`, the one
+# subcommand that reads the filesystem directly instead of going through the FIFO.
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+send_token() {
+  local token="$1"
+  if [[ ! -p "$FIFO" ]]; then
+    echo "robo: command pipe not ready at $FIFO (is robotmain running?)" >&2
+    exit 1
+  fi
+  printf "%s\n" "$token" > "$FIFO"
+}
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  robo -h | --help
+  robo wakeup               Wake the robot so it will accept a follow-up action command
+  robo scan                 Wake the robot, then patrol the saved map: drive to open spots across
+                            it and look around at each, until `robo stop`. With no saved map it
+                            explores first and then patrols. Not for looking for a person (that
+                            is `robo come-here`).
+  robo map                  Wake the robot, then start mapping mode (scan's roam loop + an 8x8
+                            sweep into the occupancy map each time a hazard stop occurs)
+  robo map --clear          Archive the current saved map and start a fresh, empty one. Does NOT
+                            wake the robot or start mapping mode -- run `robo map` afterward.
+  robo map --save <name>    Snapshot the currently saved map to a named slot (letters/digits/
+                            underscore/hyphen only), without disturbing the live map at all. Does
+                            NOT wake the robot. Keep one saved map per physical space, then use
+                            `robo map --load <name>` to resume it after the robot is moved, instead
+                            of re-mapping the space from scratch.
+  robo map --load <name>    Archive the current saved map (same as --clear), then resume the named
+                            slot as the live map -- grid and marked AprilTags both. Does NOT wake
+                            the robot or start mapping mode -- run `robo map` afterward to keep
+                            exploring it, or `robo goto`/`robo explore` to use it as-is.
+  robo map --list           List the map slots saved with `robo map --save`. Local only -- reads
+                            maps/saved/ directly, no FIFO write, no robot.service required.
+  robo explore              Wake the robot, then start frontier-based exploration: drives toward
+                            the boundary of known/unknown space, resuming the saved map or starting
+                            a new one. When no frontier is reachable it patrols as `robo scan` does.
+  robo manual-map           Wake the robot, then enter manual-drive mapping: you drive with
+                            `robo jog` or the web pad/arrow keys and the live map keeps growing (the
+                            saved map is resumed, never reset). Leave with `robo stop`.
+  robo scan360              Inside manual-map only: one 360-degree 8x8 ToF scan (4 x pan sweep +
+                            90-degree spin, same as explore's viewpoint sweep) into the live map.
+  robo goto <tag_id>        Wake the robot, then plan and drive a route to a standoff position in
+                            front of the given AprilTag, using an already-saved map (run
+                            `robo map` first if none exists yet, and the tag must already be
+                            marked into it).
+  robo find-april-tag       Wake the robot, then search for an AprilTag: a full turn in place,
+                            then patrol the map (exploring first with no map) until one is in view
+  robo follow-line          Wake the robot, then start line following
+  robo follow-face          Wake the robot, then start face following
+  robo dance                Wake, then dance until STOP (optional DANCE_DURATION_SEC limit).
+                            Random 20–40 degree turns with occasional 360 spin; fixed 120 BPM,
+                            head bob at 60 BPM, laser on.
+  robo security             Wake the robot, then start security mode: patrol the map as `robo scan`
+                            does (exploring first with no map), facing and alerting on people
+  robo people               List the people/dogs currently marked on the map (session only; marks
+                            clear when the camera looks at the spot and nobody is there). Local read.
+  robo people --clear       Drop every person/dog mark.
+  robo halloween            Wake the robot, then start halloween mode: patrols the map (exploring
+                            first with no map) and chases anyone it sees, looping a ghost sound;
+                            after 60 s with nobody in view it stops moving and goes quiet but keeps
+                            watching.
+                            Leave with `robo stop`.
+  robo follow-me            Wake the robot, then follow the person in view ("follow me"): looks
+                            for someone (turning in place if nobody is ahead), then drives after
+                            them at up to full speed, holding ~1 m back. If it loses them it
+                            turns to look; after a full turn with nobody it gives up. Leave with
+                            `robo stop`.
+  robo come-here            Wake the robot, then come to the person ("come to me", "come here"):
+                            turns in place looking for someone, drives to them, stops ~75 cm away
+                            and goes idle. Gives up if nobody is found after a full turn.
+  robo dock                 Wake the robot, then go home and dock: a map route (like `robo goto`) to
+                            a point ~110 cm in front of the dock's tag, then the dock approach. Skips
+                            the route when already that close in front of the dock, or with no map
+                            or no map mark for the dock tag. Approach: straight drives and in-place
+                            turns, lined up before the platform, straight on to the charger. Not
+                            lined up in time: turns away, drives out and tries again, forward only.
+                            Leave with `robo stop`.
+  robo dock --here          Wake the robot, then only the dock approach from where it is (no route);
+                            it must be able to see the dock's tag, turning in place to find it.
+  robo undock               Wake the robot, then back straight off the dock (20 in) and turn around.
+  robo dock --check         Log and speak where the robot is relative to the dock line, without
+                            moving. On the docked robot it also logs the DOCK_DOCKED_* calibration.
+  robo obstacle-stop <off|on>
+                            Obstacle stops off for testing (floor pair obstacle, 8x8 overhead,
+                            camera), for at most 10 minutes, or back on. Cliff, floor-sensor
+                            fault and tilt stops stay on.
+  robo list                 Wake the robot, then speak the recognized command list
+  robo relocalize           Take a real position fix from an already-mapped AprilTag. Looks
+                            straight ahead first: a known tag in fix range is used with no sweep
+                            (and no spin if already roughly facing it). Otherwise searches (pan
+                            sweep, then bounded chassis-rotation) and drives a bounded approach if
+                            the tag is too far off to fix confidently. Refuses if none is found.
+  robo relocalize --no-move Diagnostic mode: take a single-shot fix from whatever tag is ALREADY
+                            in view, with zero pan/chassis motion anywhere (no search, no approach
+                            drive, no face-for-heading spin). Run repeatedly without moving the
+                            robot to test the localization math's own repeatability, isolated from
+                            movement-induced variability.
+  robo relocalize --pan-sweep
+                            Diagnostic mode: like --no-move, but ALSO runs the pan-servo sweep
+                            search (still zero chassis rotation, still no approach drive/
+                            face-for-heading spin once a tag is found). Run this once --no-move
+                            comes back clean, to isolate what the pan servo itself contributes,
+                            separate from chassis-spin heading error.
+  robo relocalize --place-check
+                            Place recognition check: match the view against the map's keyframes
+                            (not applied), then take a tag fix as the truth from a tag within
+                            2 m, spinning in place to find it but never driving; speaks and logs
+                            the difference (maps/place_check.jsonl). Needs PLACE_RECOG_ENABLE.
+  robo stop                 Stop the current behavior / return toward idle
+  robo sleep                Put the robot back to sleep
+  robo spin <degrees> [speed]           Spin in place; negative degrees = CCW
+  robo drive <distance_inches> [speed]  Drive straight; negative distance = reverse
+  robo arc <distance_inches> <turn_bias> [speed]
+                            Drive an arc; negative distance = reverse. turn_bias in [-1,1] is the
+                            inner-track speed fraction: >0 curves right, <0 curves left, 0 pivots
+                            about one track. A REVERSE arc is the corner-escape manoeuvre.
+  robo escape               Run the corner-escape ladder now (back out, find open space, arc free)
+  robo mark-tag [id]        Mark an AprilTag's position into the live map at the robot's current
+                            pose. With no id, uses whatever single tag is currently in view.
+  robo test --move-box      Run the box motion test routine
+  robo test --move-cross    Run the cross motion test routine
+  robo test-motor-dir       Run the motor direction test helper
+  robo test-motor-channels  Run the motor channel test helper
+  robo get-status           Print battery percentage/voltage, I2C sensor status, tilt, and heading. Read-only HTTP GET
+                            against the web UI's /imu endpoint (localhost:${ROBO_WEB_PORT:-8080}) --
+                            no FIFO write, no motion.
+  robo imu reset            Zero the IMU heading
+  robo imu recal            Recalibrate the IMU gyro bias (keep the robot still ~10s)
+  robo jog <fwd|rev|cw|ccw|stop>
+                            Hold-to-move drive jog. IDLE ONLY: refused (no motion, no state change)
+                            while a behavior is running. One `robo jog` moves for the deadman TTL
+                            (~0.4s) and stops itself; repeat to keep going. The web D-pad does this.
+  robo cam <up|down|left|right|center|stop>
+                            Hold-to-move camera jog, one step per call. IDLE ONLY. Manual aim holds
+                            until `robo cam center` releases it or the robot leaves idle.
+  robo cam set <pan_deg> <tilt_deg>
+                            Jump the camera to an EXACT pan/tilt angle in one command (unlike the
+                            jog's fixed 6deg step). IDLE ONLY, same manual-hold behavior as the jog.
+                            For hardware iteration, e.g. hunting a self-obstruction angle.
+  robo volume <0-100>       Set speech/system output volume (0=silent, 100=loudest). Unconditional,
+                            like imu reset/recal -- runs regardless of state and doesn't change it.
+                            Applies to espeak, Piper and the web UI's volume slider alike, since all
+                            three play through the same audio sink.
+  robo listen <on|off>       Turn wake-word listening on or off (same as the web UI's Mic button).
+                            Off: the mic is not scored at all -- no wake word, and no voice STOP.
+                            Unconditional like volume. Every service start begins ON.
+  robo output <name> <on|off>
+                            Switch a FET output on the custom motor PCB, by its name in
+                            config.POWER_OUTPUT_GPIOS (robot2: ir1, ir2, laser, aux3v3; robots
+                            without the board have none). Unconditional like volume. All outputs
+                            start OFF on service start.
+  robo laser <on|off>       Switch the laser (the output named "laser"). Same as robo output laser.
+
+Notes:
+  - Commands go through ${ROBO_CMD_FIFO:-$TMPDIR_DEFAULT/robo_cmd.pipe} and require robotmain/robot.service to be running.
+  - Motion commands (`scan`, `map`, `spin`, `drive`, test routines, follow/follow-me/come-here/dock/undock/security/halloween/dance modes) can move the robot immediately.
+  - Use `robo wakeup`, `robo list`, and `robo stop` for low-risk smoke checks.
+USAGE
+}
+
+if [[ $# -lt 1 ]]; then
+  usage
+  exit 1
+fi
+
+if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
+  usage
+  exit 0
+fi
+
+cmd="$1"; shift || true
+case "$cmd" in
+  wakeup)
+    send_token WAKEUP
+    ;;
+  scan)
+    send_token WAKEUP
+    sleep 0.25
+    send_token SCAN
+    ;;
+  map)
+    case "${1:-}" in
+      --clear)
+        send_token MAP_CLEAR
+        ;;
+      --save)
+        name="${2:-}"
+        if [[ ! "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+          echo "robo: map --save expects <name> (letters/digits/underscore/hyphen, up to 64 chars)" >&2
+          usage
+          exit 1
+        fi
+        send_token "MAP_SAVE $name"
+        ;;
+      --load)
+        name="${2:-}"
+        if [[ ! "$name" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+          echo "robo: map --load expects <name> (letters/digits/underscore/hyphen, up to 64 chars)" >&2
+          usage
+          exit 1
+        fi
+        send_token "MAP_LOAD $name"
+        ;;
+      --list)
+        saved_dir="$REPO_ROOT/maps/saved"
+        if [[ ! -d "$saved_dir" ]] || [[ -z "$(ls -A "$saved_dir" 2>/dev/null)" ]]; then
+          echo "robo: no saved maps yet (run 'robo map --save <name>')"
+        else
+          echo "Saved maps:"
+          ls -1 "$saved_dir"
+        fi
+        exit 0
+        ;;
+      "")
+        send_token WAKEUP
+        sleep 0.25
+        send_token MAP
+        ;;
+      *)
+        echo "robo: map expects no argument, --clear, --save <name>, --load <name>, or --list" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  explore)
+    send_token WAKEUP
+    sleep 0.25
+    send_token EXPLORE
+    ;;
+  manual-map)
+    send_token WAKEUP
+    sleep 0.25
+    send_token MANUAL_MAP
+    ;;
+  scan360)
+    send_token SCAN360
+    ;;
+  goto)
+    tag_id="${1:-}"
+    if [[ -z "$tag_id" ]]; then
+      echo "robo: expected a tag id" >&2
+      usage
+      exit 1
+    fi
+    send_token WAKEUP
+    sleep 0.25
+    send_token "GOTO $tag_id"
+    ;;
+  find-april-tag)
+    send_token WAKEUP
+    sleep 0.25
+    send_token FIND_APRIL_TAG
+    ;;
+  follow-line)
+    send_token WAKEUP
+    sleep 0.25
+    send_token FOLLOW_LINE
+    ;;
+  follow-face)
+    send_token WAKEUP
+    sleep 0.25
+    send_token FOLLOW_FACE
+    ;;
+  security)
+    send_token WAKEUP
+    sleep 0.25
+    send_token SECURITY
+    ;;
+  dance)
+    send_token WAKEUP
+    sleep 0.25
+    send_token DANCE
+    ;;
+  halloween)
+    send_token WAKEUP
+    sleep 0.25
+    send_token HALLOWEEN
+    ;;
+  follow-me)
+    send_token WAKEUP
+    sleep 0.25
+    send_token FOLLOW_ME
+    ;;
+  dock)
+    case "${1:-}" in
+      --check|--here)
+        send_token WAKEUP
+        sleep 0.25
+        send_token "DOCK $1"
+        ;;
+      "")
+        send_token WAKEUP
+        sleep 0.25
+        send_token DOCK
+        ;;
+      *)
+        echo "robo: dock expects no argument, --here or --check" >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  undock)
+    send_token WAKEUP
+    sleep 0.25
+    send_token UNDOCK
+    ;;
+  obstacle-stop)
+    state="${1:-}"
+    if [[ ! "$state" =~ ^([Oo][Nn]|[Oo][Ff][Ff])$ ]]; then
+      echo "robo: obstacle-stop expects <on|off>, e.g. robo obstacle-stop off" >&2
+      usage
+      exit 1
+    fi
+    send_token "OBSTACLE_STOP $state"
+    ;;
+  come-here)
+    send_token WAKEUP
+    sleep 0.25
+    send_token COME_HERE
+    ;;
+  people)
+    case "${1:-}" in
+      --clear)
+        send_token PEOPLE_CLEAR
+        ;;
+      "")
+        # Local read, like `map --list`: the mapping process writes this file whenever a mark changes.
+        people_file="$REPO_ROOT/maps/people.json"
+        if [[ ! -f "$people_file" ]]; then
+          echo "robo: no person map yet ($people_file missing -- is robot.service running?)"
+          exit 0
+        fi
+        python3 - "$people_file" <<'PY'
+import json, sys, time
+
+d = json.load(open(sys.argv[1]))
+marks = d.get("marks") or []
+if not marks:
+    print("No people or dogs on the map.")
+now = time.time()
+for m in marks:
+    print("{:>3} {:<6} x={:7.1f} y={:7.1f} cm  seen {:5.0f}s ago  first {:5.0f}s ago  hits={}".format(
+        m["id"], m["label"], m["x_cm"], m["y_cm"], now - m["last_seen"], now - m["first_seen"], m["hits"]))
+PY
+        ;;
+      *)
+        echo "robo: people expects no argument or --clear" >&2
+        exit 1
+        ;;
+    esac
+    exit 0
+    ;;
+  list)
+    send_token WAKEUP
+    sleep 0.25
+    send_token LIST_COMMANDS
+    ;;
+  relocalize)
+    send_token WAKEUP
+    sleep 0.25
+    case "${1:-}" in
+      --no-move)
+        send_token "RELOCALIZE --no-move"
+        ;;
+      --pan-sweep)
+        send_token "RELOCALIZE --pan-sweep"
+        ;;
+      --place-check)
+        send_token "RELOCALIZE --place-check"
+        ;;
+      "")
+        send_token RELOCALIZE
+        ;;
+      *)
+        echo "robo: relocalize expects no argument, --no-move, --pan-sweep or --place-check" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  stop)
+    send_token STOP
+    ;;
+  sleep)
+    send_token SLEEP
+    ;;
+  spin)
+    deg="${1:-}"
+    speed="${2:-}"
+    if [[ -z "$deg" ]]; then
+      echo "robo: expected degrees (negative = CCW)" >&2
+      usage
+      exit 1
+    fi
+    if [[ $# -gt 2 ]]; then
+      echo "robo: spin expects <degrees> [speed]" >&2
+      usage
+      exit 1
+    fi
+    if [[ -n "$speed" ]]; then
+      send_token "SPIN $deg $speed"
+    else
+      send_token "SPIN $deg"
+    fi
+    ;;
+  test-motor-dir)
+    send_token TEST_MOTOR_DIR
+    ;;
+  test-motor-channels)
+    send_token TEST_MOTOR_CHANNELS
+    ;;
+  drive)
+    dist="${1:-}"
+    speed="${2:-}"
+    if [[ -z "$dist" ]]; then
+      echo "robo: expected distance in inches (negative = reverse)" >&2
+      usage
+      exit 1
+    fi
+    if [[ $# -gt 2 ]]; then
+      echo "robo: drive expects <distance_inches> [speed]" >&2
+      usage
+      exit 1
+    fi
+    if [[ -n "$speed" ]]; then
+      send_token "DRIVE $dist $speed"
+    else
+      send_token "DRIVE $dist"
+    fi
+    ;;
+  arc)
+    dist="${1:-}"
+    bias="${2:-}"
+    speed="${3:-}"
+    if [[ -z "$dist" || -z "$bias" ]]; then
+      echo "robo: arc expects <distance_inches> <turn_bias> [speed]" >&2
+      usage
+      exit 1
+    fi
+    if [[ $# -gt 3 ]]; then
+      echo "robo: arc expects <distance_inches> <turn_bias> [speed]" >&2
+      usage
+      exit 1
+    fi
+    if [[ -n "$speed" ]]; then
+      send_token "ARC $dist $bias $speed"
+    else
+      send_token "ARC $dist $bias"
+    fi
+    ;;
+  escape)
+    send_token WAKEUP
+    sleep 0.25
+    send_token ESCAPE
+    ;;
+  mark-tag)
+    tag_id="${1:-}"
+    if [[ -n "$tag_id" ]]; then
+      send_token "MARK_TAG $tag_id"
+    else
+      send_token MARK_TAG
+    fi
+    ;;
+  test)
+    case "${1:-}" in
+      --move-box)
+        send_token TEST_MOVE_BOX
+        ;;
+      --move-cross)
+        send_token TEST_MOVE_CROSS
+        ;;
+      *)
+        echo "robo: expected --move-box or --move-cross" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  jog)
+    dir="${1:-}"
+    case "$dir" in
+      fwd|rev|cw|ccw|stop)
+        send_token "JOG ${dir}"
+        ;;
+      *)
+        echo "robo: jog expects fwd, rev, cw, ccw or stop" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  cam)
+    dir="${1:-}"
+    case "$dir" in
+      up|down|left|right|center|stop)
+        send_token "CAM ${dir}"
+        ;;
+      set)
+        pan="${2:-}"
+        tilt="${3:-}"
+        if [[ -z "$pan" || -z "$tilt" ]]; then
+          echo "robo: cam set expects <pan_deg> <tilt_deg>" >&2
+          usage
+          exit 1
+        fi
+        send_token "CAM SET $pan $tilt"
+        ;;
+      *)
+        echo "robo: cam expects up, down, left, right, center, stop, or set <pan_deg> <tilt_deg>" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  get-status)
+    port="${ROBO_WEB_PORT:-8080}"
+    resp="$(curl -fsS "http://localhost:${port}/imu" 2>/dev/null)" || {
+      echo "robo: could not reach status endpoint at localhost:${port}/imu (is robot.service running?)" >&2
+      exit 1
+    }
+    printf '%s' "$resp" | python3 -c '
+import json, sys
+
+d = json.load(sys.stdin)
+
+batt = d.get("battery", {})
+if d.get("battery_ok"):
+    pct = batt.get("percent")
+    pct_s = "{:.0f}%".format(pct) if pct is not None else "unknown"
+    print("Battery:  {} ({:.2f} V)".format(pct_s, batt.get("voltage_v", 0.0)))
+else:
+    print("Battery:  unavailable")
+
+sensors = d.get("sensors") or {}
+if sensors:
+    print("Sensors:  " + ", ".join("{}: {}".format(k, "OK" if v else "FAIL") for k, v in sensors.items()))
+else:
+    print("Sensors:  unavailable")
+
+if d.get("ok"):
+    print("Tilt:     {:.1f} deg ({})".format(d.get("tilt_deg", 0.0), d.get("tip_state", "unknown")))
+    print("Heading:  {:.1f} deg".format(d.get("heading_deg", 0.0)))
+else:
+    print("Tilt:     unavailable")
+    print("Heading:  unavailable")
+'
+    exit 0
+    ;;
+  imu)
+    case "${1:-}" in
+      reset)
+        send_token IMU_RESET
+        ;;
+      recal|recalibrate)
+        send_token IMU_RECAL
+        ;;
+      *)
+        echo "robo: expected 'reset' or 'recal'" >&2
+        usage
+        exit 1
+        ;;
+    esac
+    ;;
+  output)
+    name="${1:-}"
+    state="${2:-}"
+    if [[ ! "$name" =~ ^[A-Za-z0-9_]+$ ]] || [[ ! "$state" =~ ^([Oo][Nn]|[Oo][Ff][Ff])$ ]]; then
+      echo "robo: output expects <name> <on|off>, e.g. robo output fan1 on" >&2
+      usage
+      exit 1
+    fi
+    send_token "OUTPUT $name $state"
+    ;;
+  laser)
+    state="${1:-}"
+    if [[ ! "$state" =~ ^([Oo][Nn]|[Oo][Ff][Ff])$ ]]; then
+      echo "robo: laser expects <on|off>, e.g. robo laser on" >&2
+      usage
+      exit 1
+    fi
+    send_token "OUTPUT laser $state"
+    ;;
+  listen)
+    state="${1:-}"
+    if [[ ! "$state" =~ ^([Oo][Nn]|[Oo][Ff][Ff])$ ]]; then
+      echo "robo: listen expects <on|off>, e.g. robo listen off" >&2
+      usage
+      exit 1
+    fi
+    send_token "LISTEN $state"
+    ;;
+  volume)
+    value="${1:-}"
+    if [[ ! "$value" =~ ^[0-9]+$ ]] || (( value < 0 || value > 100 )); then
+      echo "robo: volume expects an integer 0-100" >&2
+      usage
+      exit 1
+    fi
+    send_token "VOLUME $value"
+    ;;
+  *)
+    echo "robo: unknown command $cmd" >&2
+    usage
+    exit 1
+    ;;
+esac
+
+echo "robo: sent"

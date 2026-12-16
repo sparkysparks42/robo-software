@@ -1,0 +1,31 @@
+{
+  "include": [
+    "robotmain.py",
+    "robot_power.py",
+    "telemetry_service.py",
+    "runtime_metrics.py",
+    "navigation/**/*.py",
+    "audio_pipeline.py",
+    "audio_openai_realtime.py",
+    "command_catalog.py",
+    "behaviors/**/*.py",
+    "config.py",
+    "drivers/**/*.py",
+    "mapping/**/*.py",
+    "procs/**/*.py",
+    "vision/**/*.py",
+    "web/**/*.py",
+    "tools/*.py"
+  ],
+  "exclude": [
+    "**/__pycache__",
+    ".venv",
+    "venv",
+    "build",
+    "dist"
+  ],
+  "typeCheckingMode": "basic",
+  "reportMissingImports": "none",
+  "reportMissingModuleSource": "none",
+  "pythonVersion": "3.11"
+}

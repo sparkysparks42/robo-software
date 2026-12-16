@@ -1,0 +1,100 @@
+# Tracked copy of robot1:/boot/firmware/config.txt for version control -- NOT auto-synced.
+# Update this file by hand whenever the live one changes; see AGENTS.md/README.md for context
+# on individual settings (motor driver GPIO cold-boot fix, IMU interrupt/SPI note, etc).
+#
+# robot2 has its own robot-configs/boot_config.pi5-example.txt -- each robot has its own complete file, kept in sync by
+# hand with that machine's own /boot/firmware/config.txt. Do not assume the two are identical.
+
+# For more options and information see
+# http://rptl.io/configtxt
+# Some settings may impact device functionality. See link above for details
+
+# Uncomment some or all of these to enable the optional hardware interfaces
+dtparam=i2c_arm=on,i2c_arm_baudrate=400000
+#dtparam=i2s=on
+dtparam=spi=off
+
+# SPI0 for the PMW3901 optical flow board: MOSI GPIO10 (pin 19), MISO GPIO9 (pin 21), SCLK GPIO11 (pin 23),
+# chip select on GPIO27 (pin 13) -- NOT the native CE pins: CE0 (GPIO8) is the motor PCB's right EN and CE1
+# (GPIO7) is the IMU interrupt. Creates /dev/spidev0.0. Keep dtparam=spi=off above.
+dtoverlay=spi0-1cs,cs0_pin=27
+
+# Enable audio (loads snd_bcm2835)
+dtparam=audio=on
+
+# Additional overlays and parameters are documented
+# /boot/firmware/overlays/README
+
+# Automatically load overlays for detected cameras
+#edited by person_a, april 1 2024 for use with opencv video capture
+camera_auto_detect=1
+start_x=1
+#gpu_mem=128
+
+# OV9281 global shutter camera -- third-party sensor, camera_auto_detect only recognizes official
+# Pi camera modules by their ID EEPROM, so it needs its own explicit overlay. Single CSI port on
+# this Pi 4B, no cam0/cam1 selector needed. Physically replaces the OV5647 (this robot has only
+# one CSI connector) -- see AGENTS.md/config.py's CAMERA_MODEL note on the intrinsics/FOV
+# recalibration this still needs before AprilTag pose/range math or RGB-D fusion can be trusted.
+# (swapped in on robot1 2026-09-08)
+dtoverlay=ov9281
+
+
+# Automatically load overlays for detected DSI displays
+display_auto_detect=1
+
+# Automatically load initramfs files, if found
+auto_initramfs=1
+
+# Enable DRM VC4 V3D driver
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Don't have the firmware create an initial video= setting in cmdline.txt.
+# Use the kernel's default instead.
+disable_fw_kms_setup=1
+
+# Run in 64-bit mode
+arm_64bit=1
+
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+# Run as fast as firmware / board allows
+arm_boost=1
+
+[cm4]
+# Enable host mode on the 2711 built-in XHCI USB controller.
+# This line should be removed if the legacy DWC2 controller is required
+# (e.g. for USB device mode) or if USB support is not required.
+otg_mode=1
+
+[all]
+
+enable_uart=1
+
+# Hold motor PWM pins low from the earliest firmware stage, before Linux/robotmain start, so they
+# can't drift high and spin the motors during boot.
+gpio=18,19=op,dl
+
+# Hardware PWM (PWM0, channels 0/1) on GPIO18/19 for motor speed control.
+dtoverlay=pwm-2chan,pin=18,func=2,pin2=19,func2=2
+
+# Hold the downward VL53L4CD proximity pair's XSHUT lines low from the earliest firmware stage.
+# Their boards carry an onboard pull-up on XSHUT (sensor enabled when floating), but these GPIOs
+# (BCM 9-27) default to an internal SoC pull-DOWN before Linux/robotmain claims them -- an
+# indeterminate fight between the two during the boot gap. This matches the shutdown state
+# drivers/vl53l4cd.py drives at startup, so the sensors stay deterministically off the bus until
+# it sequences them. See config.py's PROXIMITY_LEFT/RIGHT_XSHUT_GPIO.
+gpio=20,21=op,dl
+
+# Hold the VL53L5CX 8x8 ToF's XSHUT line high (held in reset) from the earliest firmware stage.
+# Its board carries an onboard pulldown on XSHUT (sensor enabled/out-of-reset when floating) --
+# the opposite polarity from the proximity pair above -- so without this it can power up at its
+# default 0x29 address before drivers/vl53l5cx.py sequences it, risking a bus collision with the
+# proximity pair's own shared 0x29 boot address. See config.py's VL53L5CX_XSHUT_GPIO.
+gpio=16=op,dh
+
+# Custom PCB switched outputs (IR LEDs ir1 GPIO24 / ir2 GPIO17, laser GPIO12, aux3v3 GPIO13): driven low (off)
+# from the earliest firmware stage, so nothing switches on while the robot service starts.
+gpio=12,13,17,24=op,dl

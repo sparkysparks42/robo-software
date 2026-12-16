@@ -1,0 +1,42 @@
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [
+  "models",
+  "venv",
+  ".venv",
+  "build",
+  "dist",
+  "headshots.py",
+  "tb66-mtr-drv.py",
+  "train_model.py",
+  "test/command_test_harness.py",
+  "test/test_voice_commands.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = [
+  "E402",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"test_*.py" = ["F401"]
+"robotmain.py" = ["F403", "F405", "E501", "I001"]
+"behaviors.py" = ["F403", "F405", "I001", "F401"]
+"apriltag.py" = ["I001", "F401", "E501"]
+"drivers/tb66_motor.py" = ["I001"]
+"facedetect.py" = ["I001", "F811", "F841"]
+"drivers/motor_driver.py" = ["I001"]
+"mapping/__init__.py" = ["F401"]
+"mapping/map2d.py" = ["I001", "E501", "F401"]
+"mapping/render_map.py" = ["I001", "E501"]
+"navigation.py" = ["I001", "F401", "E501"]
+"persondetect.py" = ["E501"]
+"robotcamera.py" = ["I001", "F401", "F841"]
+"servo.py" = ["I001"]
+"navigation/speed_control.py" = ["E501"]
+"test_injector.py" = ["I001", "E501"]
+"telemetry_service.py" = ["E501", "F541"]
+"voice_commands.py" = ["I001"]
+"tools/motor_check.py" = ["E741"]
