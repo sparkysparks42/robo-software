@@ -1,5 +1,7 @@
 # Robo Software
 
+<p align="center"><img src="images/robo.jpg" alt="The Robo tracked robot" width="360"></p>
+
 Robo controls a tracked mobile robot with voice commands, camera perception, mapping, AprilTag
 navigation, and GPIO motor control. Python runs the behaviors and navigation; the C++ `robosense`
 daemon handles sensor acquisition, the servo controller, and camera capture by default.
@@ -51,7 +53,8 @@ hardware integration/wiring documentation. Clone the repositories as siblings wh
 ## Licensing
 
 Original software is [MIT](LICENSE), with attribution to mike costa <mike@mike-costa.com>.
-Sound clips are [CC BY 4.0](sounds/LICENSE.md). Bundled third-party material retains its own
+Sound clips are [CC BY 4.0](sounds/LICENSE.md). Photos in `images/` are CC BY 4.0, with the
+same attribution. Bundled third-party material retains its own
 terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CAD is in `robo-hardware` under CC BY 4.0.
 
 ## Other documents

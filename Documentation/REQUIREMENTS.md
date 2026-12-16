@@ -76,7 +76,7 @@ These requirements take priority over every other section.
 |---|---|
 | PRV-1 | Secrets (`OPENAI_API_KEY`, ntfy tokens, InfluxDB credentials) come only from the service environment. |
 | PRV-2 | The person map is session-only. Person or face data **MUST NOT** be persisted or sent off the robot unless that is an explicit, documented, operator-enabled feature (as security alerts are). |
-| LIC-1 | Original code is MIT, with an SPDX header (`mike costa <mike@mike-costa.com>`). Sounds are CC BY 4.0. Third-party code and weights keep their own terms, recorded in `THIRD_PARTY_NOTICES.md`, `LICENSES/`, and `LICENSES/model-manifest.json`. |
+| LIC-1 | Original code is MIT, with an SPDX header (`mike costa <mike@mike-costa.com>`). Sounds and photos in `images/` are CC BY 4.0. Third-party code and weights keep their own terms, recorded in `THIRD_PARTY_NOTICES.md`, `LICENSES/`, and `LICENSES/model-manifest.json`. |
 | LIC-2 | The code **MUST** work without the excluded assets (the InsightFace-derived recognizer and custom wake-word weights), which public exports omit. |
 
 ## 7. Performance budgets
