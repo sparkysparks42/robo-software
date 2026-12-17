@@ -71,10 +71,8 @@ sudo apt-get install -y cmake
 ```
 
 No prebuilt aarch64/piwheels wheel exists for either package, so this builds `dlib` from source via
-`cmake`: CPU-heavy (all cores, 15-30+ min on a Pi 5) and it **caused two real under-voltage
-brownout hard-reboots** on a Pi 5 on marginal (non-PD) power (`vcgencmd get_throttled` showed the
-under-voltage bit on next boot). If the supply is marginal (see `Documentation/plan-archive/PI5_MIGRATION_PLAN.md` §8,
-`HARDWARE.md` §5), build on a workstation and copy the wheel over, or cap `CMAKE_BUILD_PARALLEL_LEVEL`.
+`cmake`: CPU-heavy (all cores, 15-30+ min on a Pi 5). Power the Pi from a supply that can carry a full
+4-core load for that long, or build on a workstation and copy the wheel over, or cap `CMAKE_BUILD_PARALLEL_LEVEL`.
 Verify with `~/robot/robotenv/bin/python -c 'import face_recognition'` before moving on.
 
 Piper (neural TTS, optional) is also excluded from `requirements.txt` for the same reason
