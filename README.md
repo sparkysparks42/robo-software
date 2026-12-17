@@ -59,8 +59,8 @@ terms; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). CAD is in `robo-har
 
 ## Other documents
 
-- [hardware/HARDWARE.md](hardware/HARDWARE.md): component inventory, wiring, GPIO assignments, and boot settings.
-- [hardware/custom-hat-pcb.md](hardware/custom-hat-pcb.md): custom motor/output PCB.
+- [hardware/HARDWARE.md](hardware/HARDWARE.md): component inventory, wiring, GPIO assignments, and boot settings. Parts to buy: `robo-hardware` `BOM.md`.
+- [hardware/custom-hat-pcb.md](hardware/custom-hat-pcb.md): custom motor/output PCB, software view (the board design is in `robo-hardware`).
 - [hardware/HEAD_CALIBRATION.md](hardware/HEAD_CALIBRATION.md): camera and pan/tilt geometry calibration.
 - [robosense/README.md](robosense/README.md): native daemon build, configuration, shared memory, and command API.
 - [Documentation/WEB_API.md](Documentation/WEB_API.md): web controls and HTTP endpoints.
