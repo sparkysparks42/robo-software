@@ -29,7 +29,7 @@
 
 # Private development records never enter a public source export.
 /audits export-ignore
-/Documentation/PUBLIC_RELEASE_PLAN.md export-ignore
+/Documentation/PUBLIC_REPOS.md export-ignore
 /maps export-ignore
 /photos export-ignore
 /alerts export-ignore
