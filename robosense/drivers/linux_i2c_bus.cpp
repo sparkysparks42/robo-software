@@ -29,11 +29,8 @@ LinuxI2cBus::LinuxI2cBus(const std::string& device) : fd_(::open(device.c_str(),
 }
 
 int LinuxI2cBus::write_read(uint8_t addr, std::span<const uint8_t> wr, std::span<uint8_t> rd) {
-  i2c_msg msgs[2] = {
-      {addr, 0, static_cast<uint16_t>(wr.size()), const_cast<uint8_t*>(wr.data())},
-      {addr, I2C_M_RD, static_cast<uint16_t>(rd.size()), rd.data()},
-  };
-  return transfer(fd_.get(), msgs, 2);
+  const int err = write(addr, wr);
+  return err != 0 ? err : read(addr, rd);
 }
 
 int LinuxI2cBus::write(uint8_t addr, std::span<const uint8_t> wr) {

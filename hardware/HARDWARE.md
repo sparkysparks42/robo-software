@@ -521,10 +521,16 @@ is present and falls back to the CPU / dlib HOG / dlib recognition when it isn't
   - On robot1 the USB 3 bus is bus 2; the speaker and mic are on the USB 2 side (bus 1, behind the Pi 4's VIA hub).
 - **One process at a time.** Only one process can open the Coral. In `robot.service` that is the vision process;
   robotmain skips its own detector init when the vision process is running.
-  - Several models can share it in one process; they take turns, re-sending weights on each switch (~20 ms).
+  - Several models can share it in one process; they take turns. Each separately compiled model has its own
+    parameter-caching token, so switching to it reloads its cached weights (~20 ms).
   - Its on-chip memory is 8 MB. The SSD person model is 6.9 MB, the SSD face model 6.7 MB and the face recognizer
-    4.1 MB; YOLOX-Tiny caches 5.5 MB of parameters and YuNet 0.1 MB. Co-compiling the models to share it doesn't
-    help (`Documentation/plan-archive/CORAL_FACE_RECOG.md` §2).
+    4.1 MB.
+  - YOLOX-Tiny and YuNet are compiled together (one `edgetpu_compiler` call, `tools/detector_models/README.md`),
+    so they share one token and a switch between them reloads nothing. They split the cache: YOLOX-Tiny keeps
+    3.8 MiB of its 5.4 MiB of weights on chip and streams the other 1.6 MiB over USB on every run; YuNet keeps
+    35 KiB and streams 51 KiB. Compiled separately, the reload on every YOLOX-Tiny → YuNet switch hung the Coral
+    every few hours (a fatal error interrupt, after which the device stops answering until its USB power is
+    cycled).
   - The models are chosen by `PERSON_DETECT_MODEL` (`"ssd"` or `"yolox"`) and `FACE_DETECT_MODEL` (`"ssd"` or
     `"yunet"`). YOLOX-Tiny and YuNet run entirely on the Edge TPU; their decoding runs on the host
     (`vision/grid_decode.py`).

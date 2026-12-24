@@ -239,7 +239,8 @@ class Notifier:
         print(f"[{kind}] {full_title} -- {body}", flush=True)
         if not self.url:
             return False
-        req = urllib.request.Request(self.url, data=body.encode(), method="POST")
+        stamped = f"{time.strftime('%a %b %d %H:%M:%S')}\n{body}"  # the ntfy app shows older messages' times poorly
+        req = urllib.request.Request(self.url, data=stamped.encode(), method="POST")
         req.add_header("Title", full_title)
         req.add_header("Priority", str(priority))
         req.add_header("Tags", TAGS[kind])

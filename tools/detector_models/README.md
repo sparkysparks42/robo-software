@@ -29,7 +29,6 @@ python yolox_split.py yolox_tiny.onnx yolox_tiny_256x416.onnx 256 416
 python make_calib.py 256 416 calib_256x416.npy --bgr --raw255 --topleft coco128/images
 python convert.py yolox_tiny_256x416.onnx yolox_tf calib_256x416.npy images
 cp yolox_tf/yolox_tiny_256x416_full_integer_quant.tflite yolox_tiny_256x416_int8.tflite
-edgetpu_compiler -s yolox_tiny_256x416_int8.tflite          # -> yolox_tiny_256x416_int8_edgetpu.tflite
 
 # YuNet (MIT): BGR 0..255, the 640x400 detector image padded to 416x640
 curl -LO https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx
@@ -37,8 +36,20 @@ python yunet_split.py face_detection_yunet_2023mar.onnx yunet_416x640.onnx 416 6
 python make_calib.py 416 640 calib_416x640.npy --bgr --raw255 --topleft coco128/images
 python convert.py yunet_416x640.onnx yunet_tf calib_416x640.npy input
 cp yunet_tf/yunet_416x640_full_integer_quant.tflite yunet_416x640_int8.tflite
-edgetpu_compiler -s yunet_416x640_int8.tflite               # -> yunet_416x640_int8_edgetpu.tflite
+
+# Both in one call (see below)   # -> yunet_416x640_int8_edgetpu.tflite, yolox_tiny_256x416_int8_edgetpu.tflite
+edgetpu_compiler -s yunet_416x640_int8.tflite yolox_tiny_256x416_int8.tflite
 ```
+
+## Why the two are compiled together
+
+The compiler stamps each output with a random parameter-caching token. The Coral keeps the cached weights of
+one token at a time, so two separately compiled models reload their weights over USB every time the vision
+process switches between them, and that reload, once per frame, hung the Coral every few hours. Compiled in one
+call, the models share one token and split the on-chip cache, and whatever does not fit is streamed with every
+run instead. The compiler's summary shows the split ("On-chip memory used for caching model parameters" and
+"Off-chip memory used for streaming uncached model parameters"). Recompile both whenever either changes: a
+model compiled alone, or in a different call, gets a new token.
 
 `convert.py` quantizes per tensor with a uint8 input (scale 1, so raw pixel values go straight in) and int8
 outputs. onnx2tf downloads sample images for its accuracy check from a URL that now returns 403; the script

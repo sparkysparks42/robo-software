@@ -6,6 +6,11 @@ adapter is `drivers/native_hub_proxy.py` (see "The robot on the daemon").
 It owns the I2C bus from one thread, publishes each sensor stream to shared memory, and takes
 commands on a Unix socket. Python reads the streams through `robosense_py`. It also owns camera capture.
 
+A register read is two bus transfers: the register write, ending in a stop, then the read. The Pi's
+controller has no true repeated start, and the kernel driver's emulation of one sometimes loses the
+read. A device keeps its register pointer across the stop, so robosense must be the only process using
+the bus: another process addressing the same device between the two transfers would move the pointer.
+
 ## What runs today
 
 | Stream  | Device             | Default rate | Notes |

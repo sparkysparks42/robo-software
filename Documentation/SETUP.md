@@ -173,6 +173,13 @@ should show `backend=coral (Coral detected)` for all three, from the vision proc
 model in use, e.g. `person detector (yolox)` and `face detector (yunet)`. A `-- not using it` warning names the
 reason.
 
+**Tracing a Coral hang.** `tools/coral_usb_trace.py` keeps the last 30 s of the Coral's USB traffic (usbmon) in
+RAM. When the Coral's traffic stops for 3 s after flowing, it writes that buffer to a dump with the transfers still
+outstanding and the kernel stacks of the vision process, then the next 30 s, which include the transfers cancelled
+when the vision watchdog kills the process. It runs as root (it loads `usbmon` and reads debugfs); the start and
+stop commands are in its header. Its `--gdb` option stops the vision process while gdb loads symbols, long enough
+for the vision watchdog to kill a healthy one.
+
 **Enrolling faces.** Enrollment is optional and private. Follow [local face enrollment](FACE_ENROLLMENT.md)
 to configure storage, capture photos, and build CPU/Coral enrollment. Never commit enrollment or photos.
 

@@ -2814,9 +2814,10 @@ MOTOR_RIGHT_FAULT_GPIO = 26
 # `robo output <name> <on|off>` switches any of them; `robo laser <on|off>` switches the one named
 # "laser".
 POWER_OUTPUT_GPIOS = {"ir1": 24, "ir2": 17, "laser": 12, "aux3v3": 13}
-# Software PWM rate on those pins (the IR LEDs run at a duty below 100%). 1 kHz is well above the
-# camera's frame rate and exposure, so a frame never catches the LEDs mid-cycle as a dark band.
-POWER_OUTPUT_PWM_HZ = 1000
+# Software PWM rate on those pins (the IR LEDs run at a duty below 100%). 2 kHz puts many cycles in
+# every exposure, so a frame never catches the LEDs mid-cycle as a dark band and the timing jitter of
+# software PWM averages out instead of flickering the image brightness.
+POWER_OUTPUT_PWM_HZ = 2000
 
 # IR LEDs at the camera head (drivers/ir_lights.py): POWER_OUTPUT_GPIOS names that drive them, empty =
 # none. They come on at IR_LED_DUTY once the camera's mean gray level (0-255) has stayed below

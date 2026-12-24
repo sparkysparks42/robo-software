@@ -41,17 +41,17 @@
       "path": "models/yolox_tiny_256x416_int8_edgetpu.tflite",
       "license": "Apache-2.0",
       "license_file": "LICENSES/Apache-2.0.txt",
-      "sha256": "5c8f6e492b6fbec3b0fadfc8ff7a67f94ee393894f058e63005c742b12fae963",
+      "sha256": "797c1f26c0aab0f5a75f19b19d3887d3538221c1a970bb23168dbc551851ab25",
       "source": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx (sha256 427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7); Copyright (c) 2021-2022 Megvii Inc.",
-      "modifications": "Converted from the upstream ONNX: input fixed at 256x416; the final per-level Concat/Reshape removed so box regression, objectness and class scores are separate outputs; full-integer (int8) quantized with onnx2tf 1.26.3 / TensorFlow 2.17 on COCO128 images. Recipe: tools/detector_models/README.md. Then compiled with edgetpu_compiler 16.0."
+      "modifications": "Converted from the upstream ONNX: input fixed at 256x416; the final per-level Concat/Reshape removed so box regression, objectness and class scores are separate outputs; full-integer (int8) quantized with onnx2tf 1.26.3 / TensorFlow 2.17 on COCO128 images. Recipe: tools/detector_models/README.md. Then compiled with edgetpu_compiler 16.0. Co-compiled with the YuNet 416x640 face detector (edgetpu_compiler 16.0, both models in one call) so the two share one parameter-caching token: switching between them streams the weights that do not fit on chip instead of reloading the cache."
     },
     {
       "path": "models/yunet_416x640_int8_edgetpu.tflite",
       "license": "MIT",
       "license_file": "LICENSES/MIT-YuNet.txt",
-      "sha256": "2b41494ba3aa92e49f17396155f365f5233fcdb4fc61ac3ce0a3a962771ccda7",
+      "sha256": "869b45656d2a0c3b9cb8945d3c7c010658a16354340391d2b6cb3f8fd7a38839",
       "source": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx (sha256 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4); Copyright (c) 2020 Shiqi Yu",
-      "modifications": "Converted from the upstream ONNX: the flatten/reshape tail removed (cls/obj Sigmoid kept on the maps) and the input fixed at 416x640; full-integer (int8) quantized with onnx2tf 1.26.3 / TensorFlow 2.17 on COCO128 images; compiled with edgetpu_compiler 16.0. Recipe: tools/detector_models/README.md."
+      "modifications": "Converted from the upstream ONNX: the flatten/reshape tail removed (cls/obj Sigmoid kept on the maps) and the input fixed at 416x640; full-integer (int8) quantized with onnx2tf 1.26.3 / TensorFlow 2.17 on COCO128 images; compiled with edgetpu_compiler 16.0. Recipe: tools/detector_models/README.md. Co-compiled with the YOLOX-Tiny 256x416 person detector (edgetpu_compiler 16.0, both models in one call) so the two share one parameter-caching token: switching between them streams the weights that do not fit on chip instead of reloading the cache."
     }
   ],
   "excluded_models": [
