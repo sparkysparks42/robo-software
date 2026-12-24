@@ -232,10 +232,10 @@ for brake retention, hardware limits and validation.
 
 ### Voice and audio
 
-Public source exports omit the custom wake-word weights while their training provenance remains
-unconfirmed. Supply licensed classifiers through `ROBO_WAKEWORD_MODEL_DIR`; see
-[owwmodels/README.md](owwmodels/README.md). If required files are missing, the voice listener is
-disabled with a startup warning; CLI/FIFO and web controls remain available.
+The wake-word classifiers in `owwmodels/` are licensed CC BY-NC-SA 4.0 (non-commercial), not MIT; see
+[owwmodels/README.md](owwmodels/README.md). `ROBO_WAKEWORD_MODEL_DIR` loads classifiers from another
+folder. If required files are missing, the voice listener is disabled with a startup warning; CLI/FIFO
+and web controls remain available.
 
 `AUDIO_INTERFACE="OPENWAKEWORD"` is the base default. It uses ALSA capture through `pyalsaaudio`
 and the configured custom classifiers in `voice_command_catalog.py`. The wake phrase is `rowbow`;

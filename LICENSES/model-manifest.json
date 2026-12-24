@@ -52,16 +52,173 @@
       "sha256": "869b45656d2a0c3b9cb8945d3c7c010658a16354340391d2b6cb3f8fd7a38839",
       "source": "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx (sha256 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4); Copyright (c) 2020 Shiqi Yu",
       "modifications": "Converted from the upstream ONNX: the flatten/reshape tail removed (cls/obj Sigmoid kept on the maps) and the input fixed at 416x640; full-integer (int8) quantized with onnx2tf 1.26.3 / TensorFlow 2.17 on COCO128 images; compiled with edgetpu_compiler 16.0. Recipe: tools/detector_models/README.md. Co-compiled with the YOLOX-Tiny 256x416 person detector (edgetpu_compiler 16.0, both models in one call) so the two share one parameter-caching token: switching between them streams the weights that do not fit on chip instead of reloading the cache."
+    },
+    {
+      "path": "owwmodels/rowbow.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "6e1b0470154268a360d2226c90287c59e9c7d439b950c18066820fc023ab07c0",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/stop.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "ba0548205daaa117893b38a860e6252892a877f10d1ff95ca26745e5ca0488b9",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/Scan.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "beddb85341b4e3ed32abf7d86679c855372dea566e24a0d82b7021a8029e282d",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/Go_To.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "d45953def6bad9274967dce3f5fd412b616b2f04a282da570702778f62e6a648",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/Sleep.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "cd52229c02f67ae965b1dbfb586d3677347cdf19f5b4ca01a704827de0af052b",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/Follow_Line.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "e9dba8c1aa859887d5b5e43307de45fcc77805545edb134598a80c56bb23ed8f",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/Find_April_Tag.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "d0cc407c230b7453b737dc874f784b56d57e88ecbcfada4b10a3ba483e96fa6a",
+      "source": "Custom openWakeWord classifier trained by mike costa in 2024; positive samples are recordings of his voice. Negative training data assumed to include the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0)."
+    },
+    {
+      "path": "owwmodels/map.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "6da9d6dc71df7b3f6405d29ea63ba3fb89dea272a97c011cbff3e75774b744d5",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/explore.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "805b97088da06761aaefa663dfa997a6d44dbc0448bad63f3ef41bf315b02cd1",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/list_commands.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "e94448261500ad26f7f65fc2c9486082ee501dc445deffa75aecd4d63cf68f9e",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/relocalize.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "2d981c3d20177f5601124a8cc0ff8c46ea59127e5c0c47fb1f3b45e5e13de8fd",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/escape.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "65feb8d65c744d09de396867c104d841bbc3abaf10ca136c8a8927fb4cf0e1b1",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/get_status.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "569b727c61f01a70ee3dd586ca15be4400d67f15eaf30216786527c5f0314427",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/one.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "52a3ace81aaf2bdcba388ddf7388075d120d25409a4c0d510b0464fecfd86be4",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/two.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "0ed0338d52492e986e66ad5b53e82d4d43cb5f4613ce9253ad93a50ae8785477",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/three.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "d3796e3afe23eb6e77f3f5f7e5cc149259bdc12db8026c2f3fb8dd4f5a15126f",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/four.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "91edda48022a14f5e4b105527deca7c110d8c28f6bba8f34798a6522b99511f6",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/five.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "4d0fbb8adb3202a37d66372c6f778a0918976726ed3715e73dde6121de2841d3",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/six.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "16341b71facf2a77471f32cd604756e7408b6d402aaa1b9818493d38aa1743a1",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/seven.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "f049b71e7456d37571762b1d989d41fbeb66159d7a259241c85858a6a8d4fbfc",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/eight.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "a4cdd8f5281a486e1c0aaf8334427830ac5f30c76ab28cb40594f26f3090acb8",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/nine.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "c6d93d8f0bb4e9525d82e4509fa4a2feee439a781fdabf78dd923ff54a23a156",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
+    },
+    {
+      "path": "owwmodels/ten.tflite",
+      "license": "CC-BY-NC-SA-4.0",
+      "license_file": "LICENSES/CC-BY-NC-SA-4.0.txt",
+      "sha256": "a7171b7a04d08e79662430464ab02bbedc807048cc89225d424853ca90c05abd",
+      "source": "Custom openWakeWord classifier trained in 2026 with the owwmodels/TRAINING.md recipe: Piper TTS samples (en_US-libritts_r-medium), the openWakeWord ACAV100M features (https://huggingface.co/datasets/davidscripka/openwakeword_features, CC BY-NC-SA 4.0) and validation set, AudioSet, FMA and MIT room impulse responses."
     }
   ],
   "excluded_models": [
     {
       "path": "models/mobilefacenet_w600k_int8_edgetpu.tflite",
       "reason": "InsightFace noncommercial-research terms; converted artifact redistribution not confirmed."
-    },
-    {
-      "path": "owwmodels/*.tflite",
-      "reason": "Custom training provenance unconfirmed; documented recipe includes noncommercial training features."
     }
   ]
 }

@@ -484,13 +484,14 @@ not how the robot is normally power-cycled) — listen for "Booting Up" shortly 
 Only the `espeak "Booting Up"` line is the convention; older robots carry dead `@reboot` debug and
 pre-`robot.service` entries that should not be copied.
 
-## Optional wake-word model files
+## Wake-word model files
 
-Public exports omit custom wake-word classifiers pending training-provenance review. Place weights
-you are licensed to use in a private directory, then add this line to `local/robot.env`:
+The classifiers in `owwmodels/` are used by default; they are licensed CC BY-NC-SA 4.0 (non-commercial,
+see [classifier notes](../owwmodels/README.md)). To use classifiers from another folder instead, add this
+line to `local/robot.env`:
 
 ```
-ROBO_WAKEWORD_MODEL_DIR=~/robot/private-wakeword-models
+ROBO_WAKEWORD_MODEL_DIR=~/robot/wakeword-models
 ```
 
 OpenAI Realtime needs `rowbow.tflite`; OpenWakeWord command mode needs all names in

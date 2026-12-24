@@ -35,12 +35,15 @@ The source export checker rejects changed or additional weights until their revi
 
 ## Optional weights and installed dependencies
 
-Public source exports omit the InsightFace-derived MobileFaceNet recognizer and custom wake-word
-classifiers. The recognizer's upstream pretrained weights have noncommercial research terms and
-redistribution of this converted artifact has not been confirmed. Custom wake-word training
-provenance is unconfirmed; the documented recipe includes training features labeled CC BY-NC-SA 4.0.
-These files are not covered by the project MIT grant. See [models/README.md](models/README.md) and
-[owwmodels/README.md](owwmodels/README.md) for behavior without them and optional local setup.
+The 23 custom wake-word classifiers in `owwmodels/` are licensed under CC BY-NC-SA 4.0
+(`LICENSES/CC-BY-NC-SA-4.0.txt`), not the project MIT grant, because their negative training data
+includes the openWakeWord ACAV100M features by David Scripka, which are CC BY-NC-SA 4.0. Their
+training sources are in [owwmodels/README.md](owwmodels/README.md) and the model manifest.
+
+Public source exports omit the InsightFace-derived MobileFaceNet recognizer. Its upstream pretrained
+weights have noncommercial research terms and redistribution of this converted artifact has not been
+confirmed. It is not covered by the project MIT grant. See [models/README.md](models/README.md) for
+behavior without it.
 
 Python packages, OS libraries, downloaded speech voices, and openWakeWord feature extractors are
 installed separately. Their upstream licenses continue to apply; installation instructions do not

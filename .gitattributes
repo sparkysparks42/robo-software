@@ -38,4 +38,3 @@
 
 # Weights without confirmed public redistribution clearance remain private.
 /models/mobilefacenet_w600k_int8_edgetpu.tflite export-ignore
-/owwmodels/*.tflite export-ignore

@@ -195,4 +195,3 @@ config_local.*.py
 
 # Optional local model weights excluded from the reviewed public source distribution.
 /models/mobilefacenet_w600k_int8_edgetpu.tflite
-/owwmodels/*.tflite

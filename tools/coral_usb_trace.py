@@ -348,10 +348,12 @@ def run_live(args, out):
     # usbmon's text reader returns one event per read() and holds only ~100: cat drains it into a 1 MB pipe,
     # 10 nice levels above this script, so a pause here never overflows the kernel buffer.
     cat = subprocess.Popen(["nice", "-n", "-10", "cat", str(USBMON_DIR / f"{args.bus}u")], stdout=subprocess.PIPE)
-    fcntl.fcntl(cat.stdout.fileno(), fcntl.F_SETPIPE_SZ, PIPE_BYTES)
+    assert cat.stdout is not None
+    cat_fd = cat.stdout.fileno()
+    fcntl.fcntl(cat_fd, fcntl.F_SETPIPE_SZ, PIPE_BYTES)
 
     def reader():
-        fd = cat.stdout.fileno()
+        fd = cat_fd
         rest = b""
         while True:
             chunk = os.read(fd, 1 << 18)
@@ -420,7 +422,7 @@ def run_replay(args, out):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--out", required=True, help="output directory (created)")
     ap.add_argument("--window", type=float, default=30.0, help="seconds of traffic kept in RAM (default 30)")
     ap.add_argument("--silent", type=float, default=3.0, help="no bulk completion this long after flow triggers (s)")

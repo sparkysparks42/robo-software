@@ -7,13 +7,11 @@ not on `robot1`/`robot2` — ideally one with an NVIDIA GPU, though CPU-only als
 
 ## Training input licenses
 
-This is a technical recipe, not a clearance of the resulting weights for public redistribution.
 The [openwakeword_features dataset](https://huggingface.co/datasets/davidscripka/openwakeword_features)
-is labeled CC BY-NC-SA 4.0. AudioSet clips, FMA recordings, Piper voices, and the other inputs also
-require their own review. Preserve the source, version, license and permitted uses of every input
-in your training records. Use inputs with appropriate rights for your intended release; changing
-the classifier's file format does not resolve input-license questions. The existing custom weights
-are excluded from public exports until their provenance and redistribution terms are resolved.
+this recipe uses is licensed CC BY-NC-SA 4.0, so classifiers trained with it are released under
+CC BY-NC-SA 4.0, as the classifiers in `owwmodels/` are ([owwmodels/README.md](README.md)). AudioSet clips,
+FMA recordings, Piper voices and the other inputs have their own terms. For a classifier licensed for
+commercial use, replace the ACAV100M features with negative data licensed for that use.
 
 ## 1. Environment setup (training machine only)
 
@@ -189,8 +187,9 @@ raise `max_negative_weight` and retrain (no clip regeneration needed for this on
 
 ## 6. Deploying a trained model
 
-1. Copy `<model_name>.tflite` into your private `ROBO_WAKEWORD_MODEL_DIR` (or local `owwmodels/`).
-   Record its training provenance and license; do not add it to a public export without review.
+1. Copy `<model_name>.tflite` into `owwmodels/` (or your `ROBO_WAKEWORD_MODEL_DIR`). Add it to
+   `LICENSES/model-manifest.json` with its SHA-256, license and training sources; the export checks
+   reject classifiers that are not listed there.
 2. Add the model name to `VOICE_WAKEWORD_MODELS` and its spoken phrase to `VOICE_COMMAND_SPEECH`
    in `voice_command_catalog.py`, keeping the two lists positionally aligned.
 3. Add a detection block to `CheckForAudioCommand()` in `audio_pipeline.py`:
